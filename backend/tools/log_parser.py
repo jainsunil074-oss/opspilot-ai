@@ -14,6 +14,7 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from backend.core import safe_json
 from backend.schemas.common import LogLevel
 from backend.schemas.logs import LogEntry, ParseStats
 
@@ -385,13 +386,13 @@ def _iter_json_records(content: str) -> Iterable[tuple[int, Any]] | None:
     stripped = content.lstrip()
     if stripped.startswith("["):
         try:
-            data = json.loads(content)
+            data = safe_json.loads(content)
         except json.JSONDecodeError:
             return None
         return ((i + 1, item) for i, item in enumerate(data))
     if stripped.startswith("{"):
         try:  # single JSON document, possibly wrapping a list
-            data = json.loads(content)
+            data = safe_json.loads(content)
             for key in ("logs", "records", "entries", "events", "items", "data"):
                 if isinstance(data, dict) and isinstance(data.get(key), list):
                     return ((i + 1, item) for i, item in enumerate(data[key]))
@@ -403,7 +404,7 @@ def _iter_json_records(content: str) -> Iterable[tuple[int, Any]] | None:
             if not line.strip():
                 continue
             try:
-                records.append((number, json.loads(line)))
+                records.append((number, safe_json.loads(line)))
             except json.JSONDecodeError:
                 records.append((number, line))
         return records

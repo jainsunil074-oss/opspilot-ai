@@ -48,9 +48,9 @@ class ExecutionTracker:
         self.backoff_seconds = backoff_seconds
         self.sleep = sleep
 
-    def run[
-        InT: BaseModel, OutT: BaseModel
-    ](self, incident_id: uuid.UUID, agent: Agent[InT, OutT], data: InT) -> OutT:
+    def run[InT: BaseModel, OutT: BaseModel](
+        self, incident_id: uuid.UUID, agent: Agent[InT, OutT], data: InT
+    ) -> OutT:
         execution_id = self._start(incident_id, agent, data)
         started = time.monotonic()
         attempt = 0

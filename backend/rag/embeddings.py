@@ -18,8 +18,39 @@ from database.models import EMBEDDING_DIM
 
 _TOKEN = re.compile(r"[a-z0-9][a-z0-9_.-]{1,40}")
 _STOP = frozenset(
-    "the a an and or of to in on for is are was were be been with by at from this that it as "
-    "if then than into via not no".split()
+    {
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "of",
+        "to",
+        "in",
+        "on",
+        "for",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "with",
+        "by",
+        "at",
+        "from",
+        "this",
+        "that",
+        "it",
+        "as",
+        "if",
+        "then",
+        "than",
+        "into",
+        "via",
+        "not",
+        "no",
+    }
 )
 
 

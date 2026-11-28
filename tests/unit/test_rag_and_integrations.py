@@ -284,3 +284,15 @@ def test_slack_dedup_and_escaping() -> None:
     assert "<!channel>" not in json.dumps(blocks)
     with pytest.raises(SlackError):
         raise SlackError("invalid_auth")
+
+
+def test_safe_json_rejects_nesting_bombs_but_parses_normal_json() -> None:
+    from backend.core import safe_json
+
+    assert safe_json.loads('{"a": [1, {"b": "[[[[ in a string ]]]]"}]}')["a"][1]["b"].startswith(
+        "[[[["
+    )
+    with pytest.raises(json.JSONDecodeError, match="nesting"):
+        safe_json.loads("[" * 100_000 + "]" * 100_000)
+    with pytest.raises(json.JSONDecodeError):
+        safe_json.loads('{"x": ' * 70 + "1" + "}" * 70)

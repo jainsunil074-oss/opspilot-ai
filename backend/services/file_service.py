@@ -12,6 +12,7 @@ from pathlib import PurePosixPath
 
 from sqlalchemy.orm import Session
 
+from backend.core import safe_json
 from backend.core.config import Settings
 from backend.core.exceptions import PayloadTooLargeError, ValidationFailedError
 from backend.core.redaction import redact_text
@@ -61,11 +62,11 @@ def validate_structure(text: str, file_format: str) -> None:
                 "JSON file must contain a JSON array, object, or NDJSON lines"
             )
         try:
-            json.loads(stripped)
+            safe_json.loads(stripped)
         except json.JSONDecodeError:
             first = next(line for line in stripped.splitlines() if line.strip())
             try:
-                json.loads(first)
+                safe_json.loads(first)
             except json.JSONDecodeError as exc:
                 raise ValidationFailedError(f"Invalid JSON / NDJSON: {exc.msg}") from exc
     elif file_format == "csv":

@@ -30,9 +30,7 @@ for item in pending["items"]:
             f"**Approval needed** · {item['severity']} · {item['title']}  \n"
             "Review the analysis, then approve or reject the JIRA ticket / Slack notification."
         )
-        if button_col.button(
-            "Review", key=f"review-{item['id']}", type="primary", use_container_width=True
-        ):
+        if button_col.button("Review", key=f"review-{item['id']}", type="primary", width="stretch"):
             open_incident(item["id"])
 
 
@@ -93,7 +91,7 @@ with left:
             xaxis_title=None,
             yaxis_title="Incidents",
         )
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 with right:
     st.subheader("Severity mix")
     mix = pd.DataFrame([{"severity": s, "count": sev.get(s, 0)} for s in SEVERITY_ORDER])
@@ -107,7 +105,7 @@ with right:
         color_discrete_map=SEVERITY_COLORS,
     )
     fig.update_layout(height=320, margin={"l": 0, "r": 0, "t": 10, "b": 0}, legend_title_text="")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 left, right = st.columns(2)
 with left:
@@ -123,7 +121,7 @@ with left:
             xaxis_title="Incidents",
             yaxis_title=None,
         )
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 with right:
     st.subheader("Agent execution statistics")
     names = dict(AGENTS)
@@ -139,7 +137,7 @@ with right:
             for a in stats["agent_stats"]
         ]
     )
-    st.dataframe(agent_df, hide_index=True, use_container_width=True)
+    st.dataframe(agent_df, hide_index=True, width="stretch")
     melted = agent_df.melt(
         id_vars="Agent", value_vars=["Succeeded", "Failed"], var_name="Outcome", value_name="Count"
     )
@@ -153,4 +151,4 @@ with right:
     fig.update_layout(
         height=220, margin={"l": 0, "r": 0, "t": 10, "b": 0}, legend_title_text="", xaxis_title=None
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")

@@ -1,7 +1,7 @@
 """initial schema: all OpsPilot tables, pgvector extension and indexes
 
 Revision ID: 51d4e813261c
-Revises: 
+Revises:
 Create Date: 2026-11-28 12:25:04.556894
 """
 

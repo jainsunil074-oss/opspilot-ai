@@ -26,6 +26,7 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:8501"]
     )
     demo_mode: bool = False
+    enable_docs: bool = True  # Swagger UI at /docs; can be disabled in production
 
     admin_email: str = "admin@opspilot.local"
     admin_password: str = "ChangeMe123!"  # noqa: S105 - bootstrap only, override via env
