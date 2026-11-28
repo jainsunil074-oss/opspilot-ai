@@ -1,6 +1,6 @@
 # OpsPilot AI: Architecture
 
-Status: Milestone 1 implemented and tested. Sections marked **(M2)**, **(M3)** or **(M4)** describe agreed designs that are not built yet.
+Status: Milestones 1–3 implemented and tested. Items marked **(M4)** are not built yet.
 
 ## 1. Requirements analysis and key decisions
 
@@ -21,7 +21,7 @@ Status: Milestone 1 implemented and tested. Sections marked **(M2)**, **(M3)** o
 ```mermaid
 flowchart TB
   subgraph Client["Streamlit frontend :8501"]
-    UI[Pages: Dashboard · Upload · Incident Analysis · Agent Monitor · History · KB (M3) · Settings (M3)]
+    UI[Pages: Dashboard · Upload · Incident Analysis · Agent Monitor · History · Knowledge Base · Settings]
     APIC[services/api_client.py<br/>REST + SSE client]
     UI --> APIC
   end
@@ -30,20 +30,20 @@ flowchart TB
     MW[Middleware: request-id · structured logs · CORS · rate limit · security headers]
     R[Routers: auth · logs · incidents · dashboard · health]
     SVC[Services: FileService · IncidentService · Audit · Bootstrap]
-    RUN[IncidentAnalysisRunner<br/>M1: sequential · M2: LangGraph StateGraph]
+    RUN[IncidentAnalysisRunner<br/>LangGraph StateGraph + Postgres checkpoints]
     TRK[ExecutionTracker<br/>retries · timings · tokens · cost]
     MW --> R --> SVC
     R -- BackgroundTasks --> RUN --> TRK
   end
 
   subgraph Agents["Agents (pure, independently testable)"]
-    A1[1 Log Reader / Classifier ✅]
-    A2[2 Remediation (M2)]
-    A3[3 Cookbook Synthesizer (M2)]
-    A4[4 JIRA Ticket (M3)]
-    A5[5 Notification (M3)]
+    A1[1 Log Reader / Classifier]
+    A2[2 Remediation]
+    A3[3 Cookbook Synthesizer]
+    A4[4 JIRA Ticket]
+    A5[5 Notification]
     TOOLS[tools/: log_parser · log_classifier · redaction]
-    RAG[rag/: chunk · embed · retrieve (M3)]
+    RAG[rag/: extract · chunk · embed · pgvector search · injection guard]
   end
 
   subgraph Data["Data"]
@@ -51,9 +51,9 @@ flowchart TB
     RD[(Redis: rate limiting)]
   end
 
-  EXT1[OpenAI API (optional)]
-  EXT2[Slack Web API (M3)]
-  EXT3[JIRA REST API (M3)]
+  EXT1[OpenAI-compatible API<br/>OpenAI / OpenRouter]
+  EXT2[Slack Web API]
+  EXT3[JIRA Cloud REST v3]
   LS[LangSmith tracing (optional)]
 
   APIC -- HTTPS JSON / SSE --> MW
@@ -153,7 +153,7 @@ Indexes: `(tenant_id, created_at|severity|status)` on incidents, GIN on `inciden
 
 Changing any of these files is a contract change and needs review from both developers.
 
-## 5. LangGraph workflow **(design; built in M2/M3)**
+## 5. LangGraph workflow (implemented: `backend/graph/`)
 
 ```mermaid
 flowchart TD
@@ -178,8 +178,12 @@ flowchart TD
 ```
 
 * **State:** `IncidentState` (see §4). Each node returns a partial update. `agent_execution_history` and `errors` are reducers.
-* **Checkpointing:** `langgraph-checkpoint-postgres` (`PostgresSaver`) on the same database, keyed `thread_id = incident_id`. After a restart, interrupted runs resume from the last checkpoint instead of being failed (replacing M1's `recover_interrupted_incidents`).
-* **Retries:** per-node `RetryPolicy` for transient LLM/HTTP errors, plus the existing `ExecutionTracker` for timing and token records.
+* **Node names** are `log_reader_agent`, `retrieve_context`, `remediation_agent`, `cookbook_agent`, `plan_actions`, `approval_gate`, `jira_agent`, `notification_agent`, `skip_external` and `finalize`. They must differ from state keys.
+* **Checkpointing:** `langgraph-checkpoint-postgres` (`PostgresSaver`) on the same database, keyed `thread_id = incident_id`. On startup, `runner.recover()` resumes interrupted runs from their checkpoint. A test proves a workflow paused in one app instance completes after approval in a fresh one.
+* **Retries:** `ExecutionTracker` retries retryable agent errors with backoff and records timings, tokens and cost. The JIRA/Slack clients retry 429/5xx and honour `Retry-After`.
+* **Failure policy:** the Log Reader is mandatory. Remediation, Cookbook, JIRA and Slack failures are recorded in `errors` and the workflow continues. LLM failures fall back to deterministic playbooks (`method: "rule"`).
+* **Grounding:** Remediation evidence must be verbatim from log samples, sources must be retrieved chunks, unverifiable "facts" are demoted to hypotheses, and confidence is capped without evidence. Cookbook danger flags and Markdown are deterministic.
+* **Dedup:** each incident has an idempotency key (`jira:{id}` / `slack:{id}`). Cross-incident dedup uses a failure fingerprint (tenant + category + service + signature) within `JIRA_DEDUP_HOURS` / `SLACK_DEDUP_MINUTES`.
 * **Human-in-the-loop:** `interrupt()` before any external side effect. `/approve` and `/reject` resume the thread with `Command(resume=...)`.
 * **Permissions:** external nodes run only if the tenant's integration is enabled *and* the approval was granted by a user with role `engineer`+. Agents have no shell or infrastructure tools.
 * **Tracing:** LangSmith via standard env vars when `LANGSMITH_TRACING=true` (wired in `backend/core/llm.py`).
@@ -197,7 +201,9 @@ flowchart TD
 | Rate limiting | Fixed window per client IP (Redis, failing open to in-memory), stricter on `/api/auth/login` |
 | Audit | `audit_logs`: login success/failure, user creation, uploads (with redaction counts), analysis start, resolve |
 | Transport/headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, CORS allow-list, request IDs |
-| Secrets config | Env-only. Production refuses to boot with the default `SECRET_KEY` or `ADMIN_PASSWORD`. M3 encrypts integration secrets (Fernet) at rest, and they are never returned by the API |
+| Secrets config | Env defaults plus per-tenant settings. Integration secrets are Fernet-encrypted at rest (`ENCRYPTION_KEY`, default `SECRET_KEY`) and the API only ever returns `••••last4`. Production refuses to boot with the default `SECRET_KEY` or `ADMIN_PASSWORD` |
+| SSRF | JIRA base URL must be `https://` and a public host (no localhost, private, link-local or `.internal`) |
+| External actions | Require approval by an engineer or admin (`REQUIRE_APPROVAL=true`). Decisions are atomic (one winner) and audited. The platform executes no remediation commands |
 
 ## 7. Deployment topology
 

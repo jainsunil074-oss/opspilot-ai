@@ -32,19 +32,23 @@ Error codes: `unauthorized` (401), `forbidden` (403), `not_found` (404), `confli
 | GET | `/api/incidents` | viewer | ✅ M1 | Query: `q`, `severity` (repeatable), `status` (repeatable), `service`, `date_from`, `date_to` (ISO-8601), `page` (≥1), `page_size` (1–100) → `{items, total, page, page_size}` |
 | GET | `/api/incidents/services` | viewer | ✅ M1 | Distinct affected services (for filters) |
 | GET | `/api/incidents/{id}` | viewer | ✅ M1 | `IncidentDetail`: summary + `issues`, `agents`, `files`, `level_counts`, `parse_stats`, `analysis` (IncidentState-shaped JSON) |
-| GET | `/api/incidents/{id}/stream` | viewer | ✅ M1 | `text/event-stream`. Events: `update` (snapshot on change), `complete` (terminal status), `timeout` (15 min). `: keep-alive` comments every 15 s |
+| GET | `/api/incidents/{id}/stream` | viewer | ✅ M1 | `text/event-stream`. Events: `update` (snapshot on change), `awaiting_approval` (workflow paused at the human gate), `complete` (terminal status), `timeout` (15 min). `: keep-alive` comments every 15 s |
 | GET | `/api/incidents/{id}/agents` | viewer | ✅ M1 | `[AgentExecution]`: status, timings, retries, input/output summaries, tokens, cost, error |
 | GET | `/api/incidents/{id}/logs` | viewer | ✅ M1 | Parsed entries. Query: `level` (repeatable), `limit` (≤2000), `offset` |
 | POST | `/api/incidents/{id}/resolve` | engineer | ✅ M1 | `completed`/`awaiting_approval` → `resolved`. 409 otherwise |
 | GET | `/api/dashboard/stats` | viewer | ✅ M1 | Query `days` (1–365). Totals by severity, resolved, active, failed, avg duration, daily trends, top services, per-agent stats, tokens, cost |
-| POST | `/api/incidents/{id}/approve` | engineer | ⏳ M3 | `{comment?}`. Resumes the LangGraph interrupt and allows JIRA/Slack actions |
-| POST | `/api/incidents/{id}/reject` | engineer | ⏳ M3 | `{comment?}`. Resumes and skips external actions |
-| POST | `/api/knowledge/upload` | engineer | ⏳ M3 | multipart document + `doc_type` (runbook, incident_report, troubleshooting, technical_doc, remediation_report) |
-| GET | `/api/knowledge` | viewer | ⏳ M3 | Indexed documents with metadata. `?q=` semantic search returns chunks with similarity scores |
-| DELETE | `/api/knowledge/{id}` | engineer | ⏳ M3 | Delete document and its chunks. `POST /api/knowledge/{id}/reindex` re-embeds it |
-| GET | `/api/integrations` | admin | ⏳ M3 | Provider configs with **secrets masked** (`"bot_token_set": true`, never the value) |
-| POST | `/api/integrations/slack` | admin | ⏳ M3 | `{bot_token, channel_id, enabled, notify_min_severity}` |
-| POST | `/api/integrations/jira` | admin | ⏳ M3 | `{base_url, project_key, email, api_token, enabled, create_for_high}` |
+| POST | `/api/incidents/{id}/approve` | engineer | ✅ M3 | `{comment?}`. Atomically claims the incident (409 if not `awaiting_approval`), records the decision, and resumes the LangGraph interrupt so JIRA/Slack run |
+| POST | `/api/incidents/{id}/reject` | engineer | ✅ M3 | `{comment?}`. Resumes; JIRA/Slack are skipped with reason "rejected by approver" |
+| POST | `/api/knowledge/upload` | engineer | ✅ M3 | multipart `file` (.md/.txt/.pdf/.log/.json/.csv, ≤5 MB) + `doc_type` (runbook, incident_report, troubleshooting, technical_doc, remediation_report) + `title?`. Redacted, chunked, embedded. 409 on duplicate |
+| GET | `/api/knowledge` | viewer | ✅ M3 | Documents with metadata (`?doc_type=`); `meta` has chunk counts and the embedding model |
+| GET | `/api/knowledge/search` | viewer | ✅ M3 | `?q=&top_k=` semantic search: chunks with similarity scores and `suspicious` (prompt-injection) flag |
+| GET | `/api/knowledge/{id}` | viewer | ✅ M3 | Document metadata; `meta.preview` holds the first 3,000 characters |
+| DELETE | `/api/knowledge/{id}` | engineer | ✅ M3 | Delete document and its chunks |
+| POST | `/api/knowledge/{id}/reindex` | engineer | ✅ M3 | Re-chunk and re-embed (e.g. after changing the embedding model) |
+| GET | `/api/integrations` | admin | ✅ M3 | LLM, Slack, JIRA status with **secrets masked** (`••••abcd`, never the value) and `source` (`env` or `settings`) |
+| POST | `/api/integrations/slack` | admin | ✅ M3 | `{bot_token?, channel_id, enabled, notify_min_severity}`. Blank token keeps the stored one; secrets are Fernet-encrypted at rest |
+| POST | `/api/integrations/jira` | admin | ✅ M3 | `{base_url (https, public host only), email, api_token?, project_key, issue_type, enabled, create_for_high}` |
+| POST | `/api/integrations/{slack\|jira}/test` | admin | ✅ M3 | Verifies credentials against the real API (Slack `auth.test`; JIRA `/myself` + project + issue type). Creates nothing |
 
 ## Key payloads
 

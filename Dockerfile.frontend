@@ -6,7 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
-    SAMPLES_DIR=/app/samples
+    SAMPLES_DIR=/app/samples \
+    KB_SAMPLES_DIR=/app/knowledge
 
 WORKDIR /app
 
@@ -15,6 +16,7 @@ RUN pip install -r requirements-frontend.txt
 
 COPY frontend ./frontend
 COPY test-data/samples ./samples
+COPY test-data/knowledge ./knowledge
 
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app
 USER appuser

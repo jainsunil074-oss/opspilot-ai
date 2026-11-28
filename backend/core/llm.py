@@ -23,6 +23,7 @@ MODEL_PRICING: dict[str, tuple[float, float]] = {
 def estimate_cost(model: str | None, prompt_tokens: int, completion_tokens: int) -> float:
     if not model:
         return 0.0
+    model = model.split("/", 1)[-1]  # gateway ids such as "openai/gpt-4o-mini"
     key = next(
         (k for k in sorted(MODEL_PRICING, key=len, reverse=True) if model.startswith(k)), None
     )
@@ -65,6 +66,7 @@ def get_chat_model(settings: Settings) -> BaseChatModel | None:
         return ChatOpenAI(
             model=settings.llm_model,
             api_key=SecretStr(settings.openai_api_key or ""),
+            base_url=settings.openai_base_url,
             temperature=0,
             timeout=settings.llm_timeout_seconds,
             max_retries=2,
