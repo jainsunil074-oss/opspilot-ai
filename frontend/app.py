@@ -38,18 +38,36 @@ def login_view() -> None:
                 st.rerun()
 
 
+# Remember an incident deep link (e.g. from a JIRA ticket or Slack message) across sign-in.
+if st.query_params.get("id"):
+    st.session_state["pending_incident"] = st.query_params["id"]
+
 if not st.session_state.get("token"):
     login_view()
     st.stop()
+
+pending_incident = st.session_state.pop("pending_incident", None)
+if pending_incident:
+    st.session_state["current_incident"] = pending_incident
 
 user = st.session_state.get("user") or call(lambda: client().me()) or {}
 health = ApiClient().health()
 
 pages = {
     "Operations": [
-        st.Page("pages/dashboard.py", title="Dashboard", icon=":material/dashboard:", default=True),
+        st.Page(
+            "pages/dashboard.py",
+            title="Dashboard",
+            icon=":material/dashboard:",
+            default=not pending_incident,
+        ),
         st.Page("pages/upload_logs.py", title="Log Upload", icon=":material/upload_file:"),
-        st.Page("pages/incidents.py", title="Incident Analysis", icon=":material/troubleshoot:"),
+        st.Page(
+            "pages/incidents.py",
+            title="Incident Analysis",
+            icon=":material/troubleshoot:",
+            default=bool(pending_incident),
+        ),
         st.Page("pages/agent_traces.py", title="Agent Monitor", icon=":material/account_tree:"),
         st.Page("pages/history.py", title="Incident History", icon=":material/history:"),
     ],

@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from components.session import call, client
+from components.session import call, client, open_incident
 from components.theme import SEVERITY_COLORS, SEVERITY_ORDER
 from components.widgets import AGENTS, fmt_ms
 
@@ -18,19 +18,51 @@ if not stats:
     st.stop()
 
 sev = stats["by_severity"]
-cols = st.columns(6)
-cols[0].metric("Total incidents", stats["total_incidents"])
-cols[1].metric("Critical", sev.get("CRITICAL", 0))
-cols[2].metric("High", sev.get("HIGH", 0))
-cols[3].metric("Medium", sev.get("MEDIUM", 0))
-cols[4].metric("Resolved", stats["resolved"])
-cols[5].metric("Active investigations", stats["active_investigations"])
 
-cols = st.columns(4)
-cols[0].metric("Avg analysis duration", fmt_ms(stats["avg_analysis_duration_ms"]))
-cols[1].metric("Failed analyses", stats["failed"])
-cols[2].metric("LLM tokens used", f"{stats['total_tokens']:,}")
-cols[3].metric("LLM cost (USD)", f"${stats['total_cost_usd']:.4f}")
+# Incidents paused at the human-in-the-loop gate are the most urgent thing to act on.
+pending = call(lambda: client().incidents(status=["awaiting_approval"], page_size=10)) or {
+    "items": []
+}
+for item in pending["items"]:
+    with st.container(border=True):
+        text_col, button_col = st.columns([4, 1])
+        text_col.markdown(
+            f"**Approval needed** · {item['severity']} · {item['title']}  \n"
+            "Review the analysis, then approve or reject the JIRA ticket / Slack notification."
+        )
+        if button_col.button(
+            "Review", key=f"review-{item['id']}", type="primary", use_container_width=True
+        ):
+            open_incident(item["id"])
+
+
+def metric_grid(items: list[tuple[str, object]], per_row: int = 3) -> None:
+    """Wrap metric cards so labels and values stay readable on narrow windows."""
+    for start in range(0, len(items), per_row):
+        cols = st.columns(per_row)
+        for col, (label, value) in zip(cols, items[start : start + per_row], strict=False):
+            col.metric(label, value)
+
+
+metric_grid(
+    [
+        ("Total incidents", stats["total_incidents"]),
+        ("Critical", sev.get("CRITICAL", 0)),
+        ("High", sev.get("HIGH", 0)),
+        ("Medium", sev.get("MEDIUM", 0)),
+        ("Resolved", stats["resolved"]),
+        ("Active investigations", stats["active_investigations"]),
+    ]
+)
+metric_grid(
+    [
+        ("Avg analysis time", fmt_ms(stats["avg_analysis_duration_ms"])),
+        ("Failed analyses", stats["failed"]),
+        ("LLM tokens", f"{stats['total_tokens']:,}"),
+        ("LLM cost", f"${stats['total_cost_usd']:.4f}"),
+    ],
+    per_row=4,
+)
 
 if stats["total_incidents"] == 0:
     st.info(
