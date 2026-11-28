@@ -45,7 +45,7 @@ class ApiClient:
                 method,
                 f"{self.base_url}{path}",
                 headers=self._headers(),
-                timeout=self.timeout,
+                timeout=kwargs.pop("timeout", self.timeout),
                 **kwargs,
             )
         except httpx.HTTPError as exc:
@@ -117,6 +117,63 @@ class ApiClient:
     def dashboard(self, days: int = 30) -> dict[str, Any]:
         return self._request("GET", "/api/dashboard/stats", params={"days": days})
 
+    # ------------------------------------------------------------------ approvals
+    def approve(self, incident_id: str, comment: str | None = None) -> dict[str, Any]:
+        return self._request(
+            "POST", f"/api/incidents/{incident_id}/approve", json={"comment": comment}
+        )
+
+    def reject(self, incident_id: str, comment: str | None = None) -> dict[str, Any]:
+        return self._request(
+            "POST", f"/api/incidents/{incident_id}/reject", json={"comment": comment}
+        )
+
+    # ------------------------------------------------------------------ knowledge base
+    def kb_upload(
+        self, name: str, content: bytes, doc_type: str, title: str | None
+    ) -> dict[str, Any]:
+        data = {"doc_type": doc_type, **({"title": title} if title else {})}
+        return self._request(
+            "POST", "/api/knowledge/upload", files={"file": (name, content)}, data=data, timeout=120
+        )
+
+    def kb_list(self) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        try:
+            response = httpx.get(
+                f"{self.base_url}/api/knowledge", headers=self._headers(), timeout=self.timeout
+            )
+            body = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ApiError(0, "backend_unreachable", str(exc)) from exc
+        if not body.get("success"):
+            err = body.get("error") or {}
+            raise ApiError(
+                response.status_code, err.get("code", "error"), err.get("message", "Request failed")
+            )
+        return body["data"], body.get("meta", {})
+
+    def kb_search(self, q: str, top_k: int = 5) -> list[dict[str, Any]]:
+        return self._request("GET", "/api/knowledge/search", params={"q": q, "top_k": top_k})
+
+    def kb_delete(self, doc_id: str) -> dict[str, Any]:
+        return self._request("DELETE", f"/api/knowledge/{doc_id}")
+
+    def kb_reindex(self, doc_id: str) -> dict[str, Any]:
+        return self._request("POST", f"/api/knowledge/{doc_id}/reindex", timeout=120)
+
+    # ------------------------------------------------------------------ integrations
+    def integrations(self) -> list[dict[str, Any]]:
+        return self._request("GET", "/api/integrations")
+
+    def save_slack(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
+        return self._request("POST", "/api/integrations/slack", json=payload)
+
+    def save_jira(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
+        return self._request("POST", "/api/integrations/jira", json=payload)
+
+    def test_integration(self, provider: str) -> dict[str, Any]:
+        return self._request("POST", f"/api/integrations/{provider}/test", timeout=60)
+
     def stream(
         self, incident_id: str, max_seconds: float = 300
     ) -> Iterator[tuple[str, dict[str, Any]]]:
@@ -134,5 +191,5 @@ class ApiClient:
                     event = line.split(":", 1)[1].strip()
                 elif line.startswith("data:"):
                     yield event, json.loads(line.split(":", 1)[1])
-                    if event in ("complete", "timeout"):
+                    if event in ("complete", "timeout", "awaiting_approval"):
                         return

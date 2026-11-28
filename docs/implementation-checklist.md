@@ -14,7 +14,8 @@ Legend: ✅ implemented and tested · ⏳ planned · 🔸 partial (see note)
 - ✅ 8. Milestone 1
 - ✅ 9. Docker Compose verified: all four services healthy, live E2E over HTTP
 - ✅ 10. Automated tests: 108 passing, 94% backend coverage; ruff, black and mypy clean
-- ⏳ 11. Milestones 2–4
+- ✅ 11. Milestones 2–3 (164 tests, 94% coverage, ruff/black/mypy clean)
+- ⏳ Milestone 4
 - ⏳ 12. Full local E2E, then Render
 
 ## Milestone 1: Foundation ✅
@@ -39,25 +40,29 @@ Legend: ✅ implemented and tested · ⏳ planned · 🔸 partial (see note)
 | Streamlit: login, Dashboard, Log Upload (+samples), Incident Analysis, Agent Monitor, Incident History | ✅ | headless `AppTest` run of every page against the live backend: 0 exceptions |
 | Six sample datasets + evaluation ground truth | ✅ | `test-data/`. Eval: category/severity/service/evidence/redaction accuracy all 1.0 |
 
-## Milestone 2: Multi-agent workflow ⏳
+## Milestone 2: Multi-agent workflow ✅
 
-- ⏳ Remediation Agent (facts vs hypotheses, confidence, evidence refs). Initially without RAG, RAG added in M3
-- ⏳ Cookbook Synthesizer Agent (prerequisites, steps, validation, rollback, danger flags, Markdown export)
-- ⏳ LangGraph `StateGraph` in `backend/graph/` replacing the sequential runner
-- ⏳ Postgres checkpointing + resume after restart
-- ⏳ Per-node retry policy
-- ⏳ Remediation/cookbook evaluation metrics (root-cause evidence recall, recommendation quality rubric)
-- ⏳ Incident Analysis page: render root cause / remediation / cookbook tabs (placeholders already wired)
+| Item | Status | Evidence |
+|---|---|---|
+| Remediation Agent: facts vs hypotheses, confidence, evidence refs, grounding validation | ✅ | `test_remediation_and_cookbook.py`; live run with gpt-4o-mini via OpenRouter |
+| Cookbook Agent: prerequisites, steps, expected results, validation, rollback, deterministic danger flags, Markdown export | ✅ | same file; UI checklist + `.md` download |
+| Deterministic fallback playbooks (no LLM / LLM failure) | ✅ | `backend/tools/playbooks.py` |
+| LangGraph StateGraph with conditional edges | ✅ | `backend/graph/workflow.py`, `test_workflow.py` |
+| Postgres checkpointing + resume after restart / in a new process | ✅ | `test_workflow_resumes_from_checkpoint_in_a_new_process` |
+| Agent execution tracking for all 5 agents (incl. skipped with reason) | ✅ | Agent Monitor page |
 
-## Milestone 3: Intelligence and integrations ⏳
+## Milestone 3: Intelligence and integrations ✅
 
-- ⏳ RAG: upload, extract, clean, chunk, embed, pgvector search, source references, delete/re-index, injection guard
-- ⏳ JIRA agent (REST API, dedup key, retries, priority mapping)
-- ⏳ Notification agent (Slack Web API, dedup, status tracking)
-- ⏳ Human approval: `interrupt` + `/approve` `/reject`
-- ⏳ Integration settings API + page (Fernet-encrypted secrets, masked responses)
-- ⏳ Knowledge Base and Settings pages
-- ⏳ Demo mode (clearly labelled simulated integrations)
+| Item | Status | Evidence |
+|---|---|---|
+| RAG: upload, extract (md/txt/pdf/log/json/csv), clean, chunk, embed, pgvector HNSW search, source refs, similarity, delete/re-index | ✅ | `test_knowledge_and_integrations_api.py`; live OpenRouter embeddings (1536-d) |
+| Prompt-injection protection for retrieved docs (flag at ingest, excluded from LLM context, delimiter neutralising) | ✅ | `test_knowledge_redacts_and_flags_injection`, `test_suspicious_chunks_never_reach_the_llm` |
+| JIRA Ticket Agent (REST v3, ADF body, priority mapping, priority-field fallback, retries, dedup, stored key/URL) | ✅ (mocked HTTP) | `test_rag_and_integrations.py`, `test_workflow.py`. **Not yet run against your JIRA: waiting for credentials** |
+| Notification Agent (Slack Block Kit, JIRA link, retries, dedup, status tracking) | ✅ (mocked HTTP) | same. **Not yet run against your Slack: waiting for credentials** |
+| Human approval: `interrupt` + `/approve` `/reject`, atomic, audited, RBAC | ✅ | `test_workflow.py` |
+| Integration settings API + page, encrypted secrets, masking, connection test, SSRF guard | ✅ | `test_integration_settings_are_encrypted_and_masked` |
+| Knowledge Base and Settings pages | ✅ | headless AppTest of all 7 pages: 0 exceptions |
+| Demo mode (labelled simulated clients) | ✅ | `DEMO_MODE=true`. Only used when an integration is not configured |
 
 ## Milestone 4: Production readiness ⏳
 
@@ -69,5 +74,6 @@ Legend: ✅ implemented and tested · ⏳ planned · 🔸 partial (see note)
 ## Known limitations (current)
 
 - Streamlit sessions are in-memory: a browser refresh requires signing in again.
-- Analysis runs in-process (single Uvicorn worker). Celery/Render worker is deferred until analyses need it (decision D6).
+- Analysis runs in-process (single Uvicorn worker). Celery/Render worker is deferred until analyses need it (decision D6). Interrupted runs resume from checkpoints on restart.
+- Embedding token usage is not yet included in the per-incident cost (chat tokens are).
 - Syslog timestamps have no year, so the current UTC year is assumed.

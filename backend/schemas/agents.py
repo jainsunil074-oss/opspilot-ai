@@ -7,7 +7,7 @@ now so API, DB and UI work can proceed in parallel.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -65,8 +65,41 @@ class Evidence(BaseModel):
 class SourceReference(BaseModel):
     document_id: str
     title: str
+    doc_type: str | None = None
     chunk_index: int
     similarity: float
+
+
+class RetrievedChunk(BaseModel):
+    """A knowledge-base chunk returned by semantic search (RAG)."""
+
+    document_id: str
+    title: str
+    doc_type: str
+    chunk_index: int
+    content: str
+    similarity: float
+    suspicious: bool = False  # prompt-injection heuristics fired; never sent to the LLM
+
+    def reference(self) -> SourceReference:
+        return SourceReference(
+            document_id=self.document_id,
+            title=self.title,
+            doc_type=self.doc_type,
+            chunk_index=self.chunk_index,
+            similarity=round(self.similarity, 4),
+        )
+
+
+class RemediationInput(BaseModel):
+    incident_id: str
+    title: str
+    severity: Severity
+    primary_category: IssueCategory
+    services: list[str]
+    summary: str
+    issues: list[ClassifiedIssue] = Field(min_length=1)
+    context: list[RetrievedChunk] = Field(default_factory=list)
 
 
 class RootCause(BaseModel):
@@ -92,10 +125,21 @@ class RemediationOutput(BaseModel):
     root_cause: RootCause
     recommendations: list[RemediationRecommendation]
     related_incidents: list[SourceReference] = Field(default_factory=list)
+    method: Literal["llm", "rule"] = "rule"
+    warnings: list[str] = Field(default_factory=list)
     usage: TokenUsage = Field(default_factory=TokenUsage)
 
 
 # ---------------------------------------------------------------- Agent 3: Cookbook
+class CookbookInput(BaseModel):
+    incident_id: str
+    title: str
+    severity: Severity
+    primary_category: IssueCategory
+    services: list[str]
+    remediation: RemediationOutput
+
+
 class CookbookStep(BaseModel):
     order: int
     title: str
@@ -113,21 +157,58 @@ class CookbookOutput(BaseModel):
     prerequisites: list[str]
     steps: list[CookbookStep]
     markdown: str
+    method: Literal["llm", "rule"] = "rule"
+    warnings: list[str] = Field(default_factory=list)
     usage: TokenUsage = Field(default_factory=TokenUsage)
 
 
+# ---------------------------------------------------------------- shared incident brief
+class IncidentBrief(BaseModel):
+    """What external-action agents (JIRA, Slack) need to describe an incident."""
+
+    incident_id: str
+    title: str
+    severity: Severity
+    primary_category: IssueCategory
+    services: list[str]
+    summary: str
+    root_cause: str | None = None
+    root_cause_confidence: float | None = None
+    recommendations: list[str] = Field(default_factory=list)
+    evidence: list[Evidence] = Field(default_factory=list)
+    incident_url: str | None = None
+
+
 # ---------------------------------------------------------------- Agent 4: JIRA
+class JiraTicketInput(BaseModel):
+    brief: IncidentBrief
+    dedup_key: str
+    existing_issue_key: str | None = None
+    existing_issue_url: str | None = None
+
+
 class JiraTicketOutput(BaseModel):
     created: bool
     issue_key: str | None = None
     issue_url: str | None = None
     priority: str | None = None
+    summary: str | None = None
     deduplicated: bool = False
     skipped_reason: str | None = None
     demo: bool = False
+    attempts: int = 0
+    request_payload: dict[str, Any] = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------- Agent 5: Notification
+class NotificationInput(BaseModel):
+    brief: IncidentBrief
+    dedup_key: str
+    jira_issue_key: str | None = None
+    jira_issue_url: str | None = None
+    already_sent_ts: str | None = None
+
+
 class NotificationOutput(BaseModel):
     sent: bool
     channel_id: str | None = None
@@ -135,3 +216,5 @@ class NotificationOutput(BaseModel):
     deduplicated: bool = False
     skipped_reason: str | None = None
     demo: bool = False
+    attempts: int = 0
+    payload: dict[str, Any] = Field(default_factory=dict)

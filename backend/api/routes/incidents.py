@@ -5,7 +5,7 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from fastapi.responses import StreamingResponse
@@ -13,16 +13,20 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from backend.api.deps import client_ip, get_current_user, get_db, require_role
+from backend.core.exceptions import ConflictError
 from backend.schemas.api import (
     AgentExecutionOut,
     AnalyzeRequest,
     AnalyzeResponse,
+    ApprovalOut,
+    DecisionRequest,
     IncidentDetail,
     IncidentPage,
     IncidentSummary,
     LogEntryOut,
 )
 from backend.schemas.common import ApiResponse, IncidentStatus, LogLevel, Role, Severity, ok
+from backend.services.analysis_runner import claim_for_decision
 from backend.services.audit import record_audit
 from backend.services.incident_service import IncidentService, to_detail
 from database.models import User
@@ -156,6 +160,79 @@ def resolve_incident(
     return ok(IncidentSummary.model_validate(incident))
 
 
+# ---------------------------------------------------------------- human approval
+def _decide(
+    approved: bool,
+    incident_id: uuid.UUID,
+    body: DecisionRequest | None,
+    request: Request,
+    background: BackgroundTasks,
+    user: User,
+    db: Session,
+) -> ApiResponse[ApprovalOut]:
+    incident = IncidentService(db).get(user.tenant_id, incident_id)  # 404 across tenants
+    if not claim_for_decision(db, incident.id, user.tenant_id):
+        raise ConflictError(f"Incident is not awaiting approval (status: {incident.status})")
+    approval = next((a for a in reversed(incident.approvals) if a.status == "pending"), None)
+    if approval is None:
+        raise ConflictError("No pending approval found for this incident")
+    decision = "approved" if approved else "rejected"
+    approval.status = decision
+    approval.decided_by = user.id
+    approval.decided_at = datetime.now(UTC)
+    approval.comment = body.comment if body else None
+    incident.approval_status = decision
+    record_audit(
+        db,
+        f"incident.{decision}",
+        tenant_id=user.tenant_id,
+        user_id=user.id,
+        resource_type="incident",
+        resource_id=incident.id,
+        details={"actions": approval.action_type, "comment": approval.comment},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    background.add_task(
+        request.app.state.analysis_runner.resume,
+        incident.id,
+        {"approved": approved, "by": str(user.id)},
+    )
+    return ok(ApprovalOut.model_validate(approval))
+
+
+@router.post(
+    "/{incident_id}/approve",
+    response_model=ApiResponse[ApprovalOut],
+    summary="Approve pending external actions (JIRA ticket / Slack notification)",
+)
+def approve(
+    incident_id: uuid.UUID,
+    request: Request,
+    background: BackgroundTasks,
+    body: DecisionRequest | None = None,
+    user: User = Depends(require_role(Role.ENGINEER)),
+    db: Session = Depends(get_db),
+) -> ApiResponse[ApprovalOut]:
+    return _decide(True, incident_id, body, request, background, user, db)
+
+
+@router.post(
+    "/{incident_id}/reject",
+    response_model=ApiResponse[ApprovalOut],
+    summary="Reject pending external actions; the analysis completes without them",
+)
+def reject(
+    incident_id: uuid.UUID,
+    request: Request,
+    background: BackgroundTasks,
+    body: DecisionRequest | None = None,
+    user: User = Depends(require_role(Role.ENGINEER)),
+    db: Session = Depends(get_db),
+) -> ApiResponse[ApprovalOut]:
+    return _decide(False, incident_id, body, request, background, user, db)
+
+
 # ---------------------------------------------------------------- SSE
 def _snapshot(tenant_id: uuid.UUID, incident_id: uuid.UUID) -> dict[str, object]:
     with get_session_factory()() as db:
@@ -199,7 +276,13 @@ def stream_incident(
             if payload != last_payload:
                 last_payload = payload
                 yield _sse("update", snapshot)
-            if IncidentStatus(str(snapshot["status"])).is_terminal:
+            status = IncidentStatus(str(snapshot["status"]))
+            if (
+                status is IncidentStatus.AWAITING_APPROVAL
+            ):  # workflow paused: stream ends, UI shows approve/reject
+                yield _sse("awaiting_approval", snapshot)
+                return
+            if status.is_terminal:
                 yield _sse("complete", snapshot)
                 return
             now = time.monotonic()

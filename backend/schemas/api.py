@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
@@ -155,6 +155,8 @@ class IncidentDetail(IncidentSummary):
     files: list[IncidentFileRef]
     issues: list[ClassifiedIssueOut]
     agents: list[AgentExecutionOut]
+    approval_status: str = "not_required"
+    approvals: list[ApprovalOut] = Field(default_factory=list)
 
 
 class LogEntryOut(_ORM):
@@ -217,3 +219,87 @@ class HealthOut(BaseModel):
     checks: dict[str, str]
     llm_enabled: bool
     demo_mode: bool
+
+
+# ---------------------------------------------------------------- approvals
+class DecisionRequest(BaseModel):
+    comment: str | None = Field(default=None, max_length=2000)
+
+
+class ApprovalOut(_ORM):
+    id: UUID
+    action_type: str
+    status: str
+    requested_at: datetime
+    decided_by: UUID | None
+    decided_at: datetime | None
+    comment: str | None
+
+
+# ---------------------------------------------------------------- knowledge base
+DocType = Literal[
+    "runbook", "incident_report", "troubleshooting", "technical_doc", "remediation_report"
+]
+
+
+class KnowledgeDocOut(_ORM):
+    id: UUID
+    title: str
+    doc_type: str
+    filename: str | None
+    status: str
+    chunk_count: int
+    doc_metadata: dict[str, Any]
+    created_at: datetime
+    updated_at: datetime
+
+
+class KnowledgeHit(BaseModel):
+    document_id: str
+    title: str
+    doc_type: str
+    chunk_index: int
+    content: str
+    similarity: float
+    suspicious: bool
+
+
+# ---------------------------------------------------------------- integrations
+class SlackSettingsIn(BaseModel):
+    enabled: bool = True
+    bot_token: str | None = Field(
+        default=None, max_length=300, description="Leave blank to keep the stored token"
+    )
+    channel_id: str = Field(pattern=r"^[CGD][A-Z0-9]{6,20}$")
+    notify_min_severity: Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"] = "HIGH"
+
+
+class JiraSettingsIn(BaseModel):
+    enabled: bool = True
+    base_url: str = Field(max_length=300)
+    email: Email
+    api_token: str | None = Field(
+        default=None, max_length=500, description="Leave blank to keep the stored token"
+    )
+    project_key: str = Field(pattern=r"^[A-Z][A-Z0-9_]{1,19}$")
+    issue_type: str = Field(default="Task", min_length=1, max_length=60)
+    create_for_high: bool = True
+
+
+class IntegrationOut(BaseModel):
+    provider: str
+    enabled: bool
+    configured: bool
+    source: str
+    demo: bool
+    config: dict[str, Any]
+    secrets: dict[str, str | None]  # masked, never the real value
+
+
+class IntegrationTestOut(BaseModel):
+    provider: str
+    ok: bool
+    detail: dict[str, Any] | str
+
+
+IncidentDetail.model_rebuild()

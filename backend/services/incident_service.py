@@ -13,6 +13,7 @@ from backend.core.exceptions import ConflictError, NotFoundError, ValidationFail
 from backend.schemas.api import (
     AgentExecutionOut,
     AgentStat,
+    ApprovalOut,
     ClassifiedIssueOut,
     DashboardStats,
     IncidentDetail,
@@ -257,4 +258,6 @@ def to_detail(incident: Incident) -> IncidentDetail:
             )
         ],
         agents=[AgentExecutionOut.model_validate(a) for a in incident.agent_executions],
+        approval_status=incident.approval_status,
+        approvals=[ApprovalOut.model_validate(a) for a in incident.approvals],
     )

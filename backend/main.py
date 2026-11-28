@@ -13,20 +13,22 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
 from backend import __version__
-from backend.api.routes import auth, dashboard, health, incidents, logs
+from backend.api.routes import auth, dashboard, health, incidents, integrations, knowledge, logs
 from backend.core.config import Settings, get_settings
 from backend.core.exceptions import register_exception_handlers
 from backend.core.llm import configure_tracing
 from backend.core.logging import configure_logging, get_logger, request_id_ctx
 from backend.core.rate_limit import RateLimitMiddleware, build_backend
-from backend.services.analysis_runner import IncidentAnalysisRunner, recover_interrupted_incidents
+from backend.services.analysis_runner import IncidentAnalysisRunner
 from backend.services.bootstrap import ensure_bootstrap_admin
 from database.session import get_session_factory
 
 logger = get_logger("opspilot.api")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, runner: IncidentAnalysisRunner | None = None
+) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     configure_tracing(settings)
@@ -35,7 +37,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         factory = get_session_factory()
         ensure_bootstrap_admin(factory, settings)
-        recovered = recover_interrupted_incidents(factory)
+        runner: IncidentAnalysisRunner = app.state.analysis_runner
+        _ = runner.graph  # build the workflow + create checkpoint tables before serving traffic
+        recovered = runner.recover()
         if recovered:
             logger.warning("recovered_interrupted_incidents", extra={"count": recovered})
         logger.info(
@@ -50,7 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
-    app.state.analysis_runner = IncidentAnalysisRunner(get_session_factory(), settings)
+    app.state.analysis_runner = runner or IncidentAnalysisRunner(get_session_factory(), settings)
 
     register_exception_handlers(app)
 
@@ -99,7 +103,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return response
 
-    for router in (health.router, auth.router, logs.router, incidents.router, dashboard.router):
+    for router in (
+        health.router,
+        auth.router,
+        logs.router,
+        incidents.router,
+        dashboard.router,
+        knowledge.router,
+        integrations.router,
+    ):
         app.include_router(router)
     return app
 

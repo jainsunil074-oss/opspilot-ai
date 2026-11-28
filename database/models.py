@@ -147,6 +147,9 @@ class Incident(TimestampMixin, Base):
         lazy="selectin",
         order_by="ClassifiedIssue.created_at",
     )
+    approvals: Mapped[list[Approval]] = relationship(
+        lazy="selectin", order_by="Approval.created_at", cascade="all, delete-orphan"
+    )
     agent_executions: Mapped[list[AgentExecution]] = relationship(
         back_populates="incident",
         cascade="all, delete-orphan",
@@ -303,6 +306,8 @@ class JiraTicket(TimestampMixin, Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     incident_id: Mapped[uuid.UUID] = _incident_fk()
     dedup_key: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    # Failure signature shared by incidents with the same cause: used for cross-incident dedup.
+    fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
     issue_key: Mapped[str | None] = mapped_column(String(40))
     issue_url: Mapped[str | None] = mapped_column(String(500))
     summary: Mapped[str] = mapped_column(String(300), nullable=False)
@@ -320,6 +325,7 @@ class SlackNotification(TimestampMixin, Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     incident_id: Mapped[uuid.UUID] = _incident_fk()
     dedup_key: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
     channel_id: Mapped[str | None] = mapped_column(String(40))
     message_ts: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")

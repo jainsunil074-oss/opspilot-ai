@@ -53,6 +53,10 @@ pages = {
         st.Page("pages/agent_traces.py", title="Agent Monitor", icon=":material/account_tree:"),
         st.Page("pages/history.py", title="Incident History", icon=":material/history:"),
     ],
+    "Configuration": [
+        st.Page("pages/knowledge_base.py", title="Knowledge Base", icon=":material/menu_book:"),
+        st.Page("pages/settings.py", title="Integration Settings", icon=":material/settings:"),
+    ],
 }
 navigation = st.navigation(pages)
 

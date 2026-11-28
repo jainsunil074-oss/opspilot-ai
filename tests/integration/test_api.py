@@ -174,8 +174,17 @@ def test_full_analysis_flow(
     agents = app_client.get(f"/api/incidents/{detail['id']}/agents", headers=admin_headers).json()[
         "data"
     ]
-    assert len(agents) == 1
-    assert agents[0]["agent_name"] == "log_reader" and agents[0]["status"] == "succeeded"
+    assert [a["agent_name"] for a in agents] == [
+        "log_reader",
+        "remediation",
+        "cookbook",
+        "jira",
+        "notification",
+    ]
+    assert agents[0]["status"] == "succeeded"
+    # No Slack/JIRA configured in tests: external agents are skipped with a reason, no approval asked.
+    assert agents[3]["status"] == "skipped"
+    assert "not configured" in agents[3]["output_summary"]["reason"]
     assert agents[0]["output_summary"]["severity"] == "CRITICAL"
     assert agents[0]["duration_ms"] is not None
 
@@ -206,7 +215,7 @@ def test_sse_stream_emits_update_and_complete(
             for line in response.iter_lines()
             if line.startswith("event:")
         ]
-    assert events == ["update", "complete"]
+    assert events[0] == "update" and events[-1] == "complete"
 
 
 def test_failed_analysis_is_recorded(app_client: TestClient, admin_headers: dict[str, str]) -> None:

@@ -10,7 +10,21 @@ from pathlib import Path
 os.environ["APP_ENV"] = "test"
 os.environ["RATE_LIMIT_PER_MINUTE"] = "100000"
 os.environ["LOGIN_RATE_LIMIT_PER_MINUTE"] = "100000"
-os.environ["OPENAI_API_KEY"] = ""  # never call a real LLM from automated tests
+# Automated tests must never reach real LLM / Slack / JIRA, even if the container has a .env.
+for _var in (
+    "OPENAI_API_KEY",
+    "OPENAI_BASE_URL",
+    "SLACK_BOT_TOKEN",
+    "SLACK_CHANNEL_ID",
+    "JIRA_BASE_URL",
+    "JIRA_EMAIL",
+    "JIRA_API_TOKEN",
+    "JIRA_PROJECT_KEY",
+    "LANGSMITH_API_KEY",
+):
+    os.environ[_var] = ""
+os.environ["DEMO_MODE"] = "false"
+os.environ["REQUIRE_APPROVAL"] = "true"
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ.pop("REDIS_URL", None)
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
@@ -59,13 +73,41 @@ def clean_db(migrated_db: str) -> Iterator[None]:
     yield
 
 
-@pytest.fixture
-def app_client(clean_db: None) -> Iterator[object]:
+@pytest.fixture(scope="session")
+def checkpointer(migrated_db: str) -> Iterator[object]:
+    """One Postgres checkpointer (and connection pool) shared by every test app."""
+    from backend.core.config import get_settings
+    from backend.graph.checkpointer import create_postgres_checkpointer
+
+    saver, pool = create_postgres_checkpointer(get_settings())
+    yield saver
+    pool.close()
+
+
+def make_client(
+    checkpointer: object, *, settings: object | None = None, transports: dict | None = None
+) -> object:
     from fastapi.testclient import TestClient
 
+    from backend.core.config import get_settings
     from backend.main import create_app
+    from backend.services.analysis_runner import IncidentAnalysisRunner
+    from backend.services.integrations import IntegrationFactory
+    from database.session import get_session_factory
 
-    with TestClient(create_app()) as client:
+    cfg = settings or get_settings()
+    runner = IncidentAnalysisRunner(
+        get_session_factory(),
+        cfg,
+        checkpointer=checkpointer,  # type: ignore[arg-type]
+        integrations=IntegrationFactory(cfg, transports=transports, sleep=lambda _: None),  # type: ignore[arg-type]
+    )
+    return TestClient(create_app(runner=runner))
+
+
+@pytest.fixture
+def app_client(clean_db: None, checkpointer: object) -> Iterator[object]:
+    with make_client(checkpointer) as client:  # type: ignore[attr-defined]
         yield client
 
 

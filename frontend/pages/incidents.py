@@ -29,6 +29,10 @@ st.title("Incident Analysis")
 def pick_incident() -> str | None:
     recent = call(lambda: client().incidents(page_size=50)) or {"items": []}
     items = recent["items"]
+    linked = st.query_params.get("id")  # deep links from JIRA tickets / Slack messages
+    if linked and st.session_state.get("_linked_id") != linked:
+        st.session_state["_linked_id"] = linked
+        st.session_state["current_incident"] = linked
     current = st.session_state.get("current_incident")
     if not items and not current:
         st.info("No incidents yet. Start one from the **Log Upload** page.")
@@ -59,6 +63,8 @@ def follow_progress(incident_id: str) -> None:
                 with placeholder.container():
                     agent_pipeline(data.get("agents", []))
                     st.caption(f"Status: {data.get('status')}")
+                if event == "awaiting_approval":
+                    status.update(label="Waiting for human approval", state="complete")
                 if event == "complete":
                     ok = data.get("status") != "failed"
                     status.update(
@@ -108,8 +114,161 @@ def render_issue(issue: dict[str, Any], index: int) -> None:
             st.caption("Trace IDs: " + ", ".join(f"`{t}`" for t in issue["trace_ids"][:10]))
 
 
-def not_run(agent: str) -> None:
-    st.info(f"The {agent} has not run for this incident yet.")
+def not_run(agent: str, reason: str | None = None) -> None:
+    st.info(f"The {agent} has not run for this incident" + (f": {reason}" if reason else " yet."))
+
+
+def agent_reason(agent_name: str) -> str | None:
+    for execution in reversed(detail["agents"]):
+        if execution["agent_name"] == agent_name:
+            return execution["output_summary"].get("reason") or execution.get("error")
+    return None
+
+
+def confidence_bar(value: float | None) -> None:
+    if value is not None:
+        st.progress(min(max(value, 0.0), 1.0), text=f"Confidence {value:.0%}")
+
+
+def render_sources(sources: list[dict[str, Any]]) -> None:
+    if sources:
+        st.caption(
+            "Sources: "
+            + "; ".join(
+                f"{html.escape(s['title'])} ({s.get('doc_type') or 'doc'}, sim {s['similarity']:.2f})"
+                for s in sources
+            )
+        )
+
+
+def render_remediation(rem: dict[str, Any]) -> None:
+    rc = rem["root_cause"]
+    method = "LLM (grounded)" if rem.get("method") == "llm" else "rule-based playbook"
+    st.markdown(
+        f"#### Probable root cause  \n<small>method: {method}</small>", unsafe_allow_html=True
+    )
+    st.write(rc["summary"])
+    confidence_bar(rc.get("confidence"))
+    left, right = st.columns(2)
+    with left:
+        st.markdown("**Confirmed facts** (taken directly from the logs)")
+        for fact in rc.get("confirmed_facts", []):
+            st.markdown(f"- {fact}")
+    with right:
+        st.markdown("**Hypotheses** (to verify)")
+        for hypothesis in rc.get("hypotheses", []):
+            st.markdown(f"- {hypothesis}")
+    if rc.get("evidence"):
+        st.markdown("**Supporting log evidence**")
+        for ev in rc["evidence"]:
+            prefix = f"line {ev['line_number']}: " if ev.get("line_number") else ""
+            st.code(prefix + ev["excerpt"], language="log")
+    if rem.get("related_incidents"):
+        st.markdown("**Related historical incidents**")
+        for ref in rem["related_incidents"]:
+            st.markdown(f"- {html.escape(ref['title'])} · similarity {ref['similarity']:.2f}")
+    st.markdown("#### Recommendations")
+    risk_icon = {"low": "🟢", "medium": "🟠", "high": "🔴"}
+    for idx, rec in enumerate(rem.get("recommendations", []), start=1):
+        tag = "hypothesis" if rec["is_hypothesis"] else "confirmed"
+        with st.expander(
+            f"{idx}. {rec['title']} · {risk_icon.get(rec['risk_level'], '')} "
+            f"{rec['risk_level']} risk · {tag}",
+            expanded=idx == 1,
+        ):
+            st.write(rec["description"])
+            st.caption(f"Why: {rec['rationale']}")
+            confidence_bar(rec.get("confidence"))
+            render_sources(rec.get("sources", []))
+    for warning in rem.get("warnings", []):
+        st.caption(f"⚠ {warning}")
+
+
+def render_cookbook(cb: dict[str, Any]) -> None:
+    head, dl = st.columns([4, 1])
+    head.markdown(f"#### {html.escape(cb['title'])}")
+    dl.download_button(
+        "Download .md",
+        cb["markdown"],
+        file_name=f"runbook-{incident_id[:8]}.md",
+        mime="text/markdown",
+        use_container_width=True,
+    )
+    st.caption(
+        "OpsPilot never executes these commands. ⚠️ steps change production and need approval."
+    )
+    st.markdown("**Prerequisites**")
+    for idx, item in enumerate(cb.get("prerequisites", [])):
+        st.checkbox(item, key=f"pre-{incident_id}-{idx}")
+    st.markdown("**Steps**")
+    for step in cb.get("steps", []):
+        flag = " ⚠️" if step["is_dangerous"] else ""
+        with st.container(border=True):
+            st.checkbox(
+                f"**{step['order']}. {step['title']}**{flag}",
+                key=f"step-{incident_id}-{step['order']}",
+            )
+            st.write(step["instructions"])
+            if step.get("command"):
+                st.code(step["command"], language="bash")
+            st.markdown(
+                f"**Expected:** {step['expected_result']}  \n**Validate:** {step['validation']}"
+            )
+            if step["is_dangerous"]:
+                st.warning(f"Dangerous operation: {step['danger_reason']}")
+            if step.get("rollback"):
+                st.markdown(f"**Rollback:** {step['rollback']}")
+
+
+def render_approval_panel() -> None:
+    actions = analysis.get("actions") or {}
+    planned = [name.upper() for name, a in actions.items() if a.get("run")]
+    with st.container(border=True):
+        st.markdown(f"#### Approval required: {' + '.join(planned) or 'external actions'}")
+        st.write(
+            "The agents finished their analysis. Review the root cause, remediation and runbook below. "
+            "Approving lets OpsPilot create the JIRA ticket and/or send the Slack notification. "
+            "Nothing is executed on your infrastructure."
+        )
+        for name, a in actions.items():
+            st.caption(f"{name}: {a.get('reason')}")
+        if not has_role("engineer"):
+            st.info("An engineer or admin must approve.")
+            return
+        comment = st.text_input("Comment (optional)", key=f"approval-comment-{incident_id}")
+        approve_col, reject_col, _ = st.columns([1, 1, 3])
+        if approve_col.button("Approve", type="primary", use_container_width=True) and call(
+            lambda: client().approve(incident_id, comment or None)
+        ):
+            st.rerun()
+        if reject_col.button("Reject", use_container_width=True) and call(
+            lambda: client().reject(incident_id, comment or None)
+        ):
+            st.rerun()
+
+
+def render_external(title: str, payload: dict[str, Any] | None, agent: str, agent_key: str) -> None:
+    st.markdown(f"**{title}**")
+    if not payload:
+        not_run(agent, agent_reason(agent_key))
+        return
+    if payload.get("demo"):
+        st.caption("DEMO MODE: simulated, nothing was sent")
+    if payload.get("error"):
+        st.error(payload["error"])
+    elif payload.get("issue_key"):
+        verb = "Linked to existing" if payload.get("deduplicated") else "Created"
+        st.success(
+            f"{verb} ticket [{payload['issue_key']}]({payload['issue_url']}) · priority "
+            f"{payload.get('priority') or 'default'}"
+        )
+    elif payload.get("sent") or payload.get("message_ts"):
+        verb = "Already notified (deduplicated)" if payload.get("deduplicated") else "Sent"
+        st.success(
+            f"{verb} to channel `{payload.get('channel_id')}` · ts {payload.get('message_ts')}"
+        )
+    else:
+        not_run(agent, payload.get("skipped_reason"))
 
 
 incident_id = pick_incident()
@@ -119,7 +278,7 @@ detail = call(lambda: client().incident(incident_id))
 if not detail:
     st.stop()
 
-if detail["status"] in ACTIVE:
+if detail["status"] in ACTIVE:  # live progress until done or paused for approval
     st.markdown(f"### {html.escape(detail['title'])}")
     follow_progress(incident_id)
 
@@ -151,6 +310,16 @@ with actions:
 if detail["status"] == "failed":
     st.error(f"Analysis failed: {detail.get('error') or 'unknown error'}")
 
+analysis = detail.get("analysis") or {}
+if detail["status"] == "awaiting_approval":
+    render_approval_panel()
+for approval in detail.get("approvals", []):
+    if approval["status"] != "pending":
+        st.caption(
+            f"Approval {approval['status']} at {fmt_dt(approval['decided_at'])}"
+            + (f": {approval['comment']}" if approval.get("comment") else "")
+        )
+
 stats = detail.get("parse_stats") or {}
 levels = detail.get("level_counts") or {}
 cols = st.columns(5)
@@ -174,7 +343,6 @@ tabs = st.tabs(
         "Raw logs",
     ]
 )
-analysis = detail.get("analysis") or {}
 
 with tabs[0]:
     st.markdown("**Error summary**")
@@ -241,30 +409,29 @@ with tabs[1]:
 with tabs[2]:
     remediation = analysis.get("remediation")
     if not remediation:
-        not_run("Remediation Agent")
+        not_run("Remediation Agent", agent_reason("remediation"))
     else:
-        st.json(remediation)
+        render_remediation(remediation)
 
 with tabs[3]:
     cookbook = analysis.get("cookbook")
     if not cookbook:
-        not_run("Cookbook Synthesizer Agent")
+        not_run("Cookbook Synthesizer Agent", agent_reason("cookbook"))
     else:
-        st.markdown(cookbook.get("markdown", ""))
+        render_cookbook(cookbook)
 
 with tabs[4]:
-    jira, slack = analysis.get("jira_ticket"), analysis.get("slack_notification")
     left, right = st.columns(2)
-    for column, title, payload, agent in (
-        (left, "JIRA ticket", jira, "JIRA Ticket Agent"),
-        (right, "Slack notification", slack, "Notification Agent"),
-    ):
-        with column:
-            st.markdown(f"**{title}**")
-            if payload:
-                st.json(payload)
-            else:
-                not_run(agent)
+    with left:
+        render_external("JIRA ticket", analysis.get("jira_ticket"), "JIRA Ticket Agent", "jira")
+    with right:
+        render_external(
+            "Slack notification",
+            analysis.get("slack_notification"),
+            "Notification Agent",
+            "notification",
+        )
+    st.caption(f"Approval: {detail.get('approval_status', 'not_required')}")
 
 with tabs[5]:
     chosen_levels = st.multiselect("Levels", list(LEVEL_COLORS), default=["FATAL", "ERROR", "WARN"])

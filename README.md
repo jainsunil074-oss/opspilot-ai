@@ -2,11 +2,11 @@
 
 Multi-agent DevOps incident analysis. Upload operational logs, and OpsPilot parses, groups and classifies them, then (as milestones land) investigates root causes, writes runbooks, and opens JIRA tickets and Slack notifications behind human approval.
 
-**Current status: Milestone 1 (Foundation) complete.** See the [implementation checklist](docs/implementation-checklist.md) for exactly what is and isn't built.
+**Current status: Milestones 1–3 complete** (multi-agent LangGraph workflow, RAG, JIRA, Slack, human approval). See the [implementation checklist](docs/implementation-checklist.md) for exactly what is and isn't built.
 
 | What works today | Coming next |
 |---|---|
-| Secure upload (TXT/LOG/JSON/CSV) with secret redaction · deterministic Log Reader/Classifier agent with optional LLM refinement · async analysis with live SSE progress · agent execution tracking (timings, retries, tokens, cost) · JWT auth + RBAC + tenant isolation · dashboard, incident analysis, agent monitor, history · 6 sample datasets + evaluation harness | M2: Remediation + Cookbook agents on LangGraph with checkpointing · M3: RAG (pgvector), JIRA, Slack, human approval, integration settings · M4: hardening + Render |
+| 5 agents on a LangGraph StateGraph with Postgres checkpoints · grounded root-cause analysis (facts vs hypotheses, confidence, evidence, cited sources) · runbooks with danger flags and rollback · RAG knowledge base on pgvector with prompt-injection screening · JIRA tickets + Slack notifications behind human approval, deduplicated · encrypted integration settings · secure upload with redaction · RBAC + tenant isolation · 7-page Streamlit UI | M4: security test pass, CI, Render deployment |
 
 Docs: [Architecture & diagrams](docs/architecture.md) · [API contracts](docs/api-contracts.md) · [Checklist](docs/implementation-checklist.md)
 
@@ -31,9 +31,16 @@ Sign in with the bootstrap admin: **`admin@opspilot.local` / `ChangeMe123!`** (s
 
 If a host port is taken, override it in `.env` (`POSTGRES_HOST_PORT`, `REDIS_HOST_PORT`).
 
-### Optional: enable the LLM
+### LLM, Slack and JIRA
 
-Set `OPENAI_API_KEY` (and optionally `LLM_MODEL`, default `gpt-4o-mini`) in `.env` and restart the backend. Without a key the platform runs fully deterministically. The LLM is only consulted for issue groups the rules can't categorise, and it only ever sees redacted excerpts. For LangSmith tracing, set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`.
+All set in `.env` (see `.env.example`), or for Slack/JIRA on the **Integration Settings** page (encrypted at rest).
+
+* **LLM:** `OPENAI_API_KEY`. For an OpenRouter key also set `OPENAI_BASE_URL=https://openrouter.ai/api/v1`, `LLM_MODEL=openai/gpt-4o-mini`, `EMBEDDING_MODEL=openai/text-embedding-3-small`.
+* **Slack:** `SLACK_BOT_TOKEN` (scope `chat:write`) and `SLACK_CHANNEL_ID`, then `/invite @your-bot` in the channel.
+* **JIRA Cloud:** `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEY`, `JIRA_ISSUE_TYPE`.
+* Use **Test connection** on the settings page to verify. CRITICAL (and optionally HIGH) incidents pause for approval before anything is sent.
+
+Without an LLM key the platform still runs end to end: the Log Reader is deterministic, Remediation and Cookbook fall back to curated playbooks, and RAG uses an offline hashing embedder. The LLM only ever sees redacted excerpts. For LangSmith tracing, set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`.
 
 ## Database migrations
 
@@ -56,8 +63,8 @@ The Postgres init script (`infrastructure/docker/postgres-init/01-init.sh`) enab
 Everything runs inside the backend container (dev tools are installed in the local image):
 
 ```bash
-docker compose exec backend pytest                                   # 108 tests (unit + API on real Postgres + eval)
-docker compose exec backend pytest --cov=backend --cov=database      # coverage (~94%)
+docker compose exec backend pytest                                   # 164 tests (unit + API/workflow on real Postgres + eval)
+docker compose exec backend pytest --cov=backend --cov=database      # coverage (94%)
 docker compose exec backend python -m backend.services.evaluation test-data   # evaluation report (JSON)
 docker compose run --rm --no-deps -v "$PWD:/src" -w /src backend sh -c "ruff check . && black --check . && mypy"
 ```

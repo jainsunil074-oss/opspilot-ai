@@ -50,10 +50,63 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-4o-mini"
     llm_timeout_seconds: int = 60
     openai_api_key: str | None = None
+    openai_base_url: str | None = None  # e.g. https://openrouter.ai/api/v1 for OpenRouter keys
 
     langsmith_tracing: bool = False
     langsmith_api_key: str | None = None
     langsmith_project: str = "opspilot-ai"
+
+    # ---- RAG
+    embedding_model: str = "text-embedding-3-small"
+    rag_top_k: int = 5
+    rag_min_similarity: float = 0.25
+    max_kb_upload_mb: int = 5
+
+    # ---- Workflow / external actions
+    require_approval: bool = True
+    frontend_url: str = "http://localhost:8501"
+    jira_dedup_hours: int = 24
+    slack_dedup_minutes: int = 60
+    encryption_key: str | None = None  # Fernet key material for integration secrets
+
+    # ---- Slack (env defaults; per-tenant settings in the DB override these)
+    slack_bot_token: str | None = None
+    slack_channel_id: str | None = None
+    slack_notify_min_severity: Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"] = "HIGH"
+
+    # ---- JIRA Cloud
+    jira_base_url: str | None = None
+    jira_email: str | None = None
+    jira_api_token: str | None = None
+    jira_project_key: str | None = None
+    jira_issue_type: str = "Task"
+    jira_create_for_high: bool = True
+
+    integration_timeout_seconds: float = 15.0
+    integration_max_attempts: int = 3
+
+    @field_validator(
+        "slack_bot_token",
+        "slack_channel_id",
+        "jira_base_url",
+        "jira_email",
+        "jira_api_token",
+        "jira_project_key",
+        "encryption_key",
+        "openai_base_url",
+        mode="before",
+    )
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        # Blank values and leftover "# placeholder" comments mean "not configured".
+        if isinstance(value, str) and (not value.strip() or value.strip().startswith("#")):
+            return None
+        return value
+
+    @property
+    def checkpoint_db_url(self) -> str:
+        """psycopg (LangGraph checkpointer) wants a plain libpq URL without the SQLAlchemy driver."""
+        return self.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
 
     @field_validator("cors_origins", "critical_services", mode="before")
     @classmethod
