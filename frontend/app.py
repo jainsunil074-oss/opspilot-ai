@@ -26,7 +26,7 @@ def login_view() -> None:
         with st.form("login", border=True):
             email = st.text_input("Email", autocomplete="username")
             password = st.text_input("Password", type="password", autocomplete="current-password")
-            submitted = st.form_submit_button("Sign in", type="primary", use_container_width=True)
+            submitted = st.form_submit_button("Sign in", type="primary", width="stretch")
         if submitted:
             try:
                 data = ApiClient().login(email.strip(), password)
@@ -85,7 +85,7 @@ with st.sidebar:
     st.caption(
         f"Backend: {status} · LLM: {'on' if health.get('llm_enabled') else 'off (rules only)'}"
     )
-    if st.button("Sign out", use_container_width=True):
+    if st.button("Sign out", width="stretch"):
         logout()
         st.rerun()
 

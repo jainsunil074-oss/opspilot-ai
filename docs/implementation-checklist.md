@@ -15,8 +15,8 @@ Legend: ✅ implemented and tested · ⏳ planned · 🔸 partial (see note)
 - ✅ 9. Docker Compose verified: all four services healthy, live E2E over HTTP
 - ✅ 10. Automated tests: 108 passing, 94% backend coverage; ruff, black and mypy clean
 - ✅ 11. Milestones 2–3 (164 tests, 94% coverage, ruff/black/mypy clean)
-- ⏳ Milestone 4
-- ⏳ 12. Full local E2E, then Render
+- ✅ Milestone 4 (deployment files and guide ready; the Render deploy runs from your Render account)
+- ✅ 12. Full local E2E (real LLM, JIRA, Slack) → Render deployment prepared
 
 ## Milestone 1: Foundation ✅
 
@@ -64,12 +64,18 @@ Legend: ✅ implemented and tested · ⏳ planned · 🔸 partial (see note)
 | Knowledge Base and Settings pages | ✅ | headless AppTest of all 7 pages: 0 exceptions |
 | Demo mode (labelled simulated clients) | ✅ | `DEMO_MODE=true`. Only used when an integration is not configured |
 
-## Milestone 4: Production readiness ⏳
+## Milestone 4: Production readiness ✅ (deployment prepared; the Render deploy itself is run by the account owner)
 
-- ⏳ Security test pass (authz matrix, injection, upload fuzzing)
-- ⏳ LangSmith tracing verified with a real key
-- ⏳ `render.yaml`, Render deployment guide, free-plan limitations
-- ⏳ CI workflow (lint, type, test on PR)
+| Item | Status | Evidence |
+|---|---|---|
+| Security review + fixes | ✅ | [security.md](security.md): CVE upgrades, JSON-bomb DoS fix, no-store, HSTS, docs toggle |
+| Dependency audit (`pip-audit`), 0 known vulnerabilities | ✅ | CI `security` job |
+| Security regression suite (route-enumerated authn, RBAC matrix, CORS, fuzzing, injection) | ✅ | `tests/integration/test_security.py` |
+| CI: ruff, black, mypy, pytest on Postgres+pgvector with ≥90% coverage gate, Docker builds | ✅ | `.github/workflows/ci.yml` |
+| Live JIRA + Slack end to end through human approval | ✅ | Incident `6fa0f728`: OPS-2 created (Highest), Slack message posted |
+| Production image boot test (APP_ENV=production, Render-style $PORT, secret guards, HSTS) | ✅ | local simulation, see PR description |
+| `render.yaml` Blueprint + step-by-step guide + free-plan limitations | ✅ | [render-deployment.md](render-deployment.md) |
+| Actual deployment on Render | ⏳ | Needs the owner's Render account: follow the guide |
 
 ## Known limitations (current)
 

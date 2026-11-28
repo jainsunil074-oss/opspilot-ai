@@ -10,6 +10,8 @@ from typing import Any
 import httpx
 
 DEFAULT_BACKEND_URL = os.environ.get("BACKEND_URL", "http://localhost:8000").rstrip("/")
+# Generous default: a sleeping free-tier backend on Render needs ~1 minute to wake up.
+DEFAULT_TIMEOUT = float(os.environ.get("BACKEND_TIMEOUT_SECONDS", "30"))
 
 
 class ApiError(Exception):
@@ -29,7 +31,10 @@ class ApiError(Exception):
 
 class ApiClient:
     def __init__(
-        self, base_url: str = DEFAULT_BACKEND_URL, token: str | None = None, timeout: float = 30
+        self,
+        base_url: str = DEFAULT_BACKEND_URL,
+        token: str | None = None,
+        timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
         self.base_url = base_url
         self.token = token

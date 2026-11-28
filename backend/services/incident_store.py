@@ -235,7 +235,7 @@ class IncidentStore:
                 .order_by(JiraTicket.created_at.desc())
                 .limit(1)
             ).first()
-            return (row[0], row[1]) if row else None
+            return (row[0], row[1]) if row and row[0] and row[1] else None
 
     def save_ticket(
         self,

@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any
 
 import streamlit as st
 
 from services.api_client import ApiClient, ApiError
-
-T = TypeVar("T")
 
 INCIDENT_PAGE = "pages/incidents.py"
 AGENTS_PAGE = "pages/agent_traces.py"
@@ -24,7 +22,7 @@ def logout() -> None:
         st.session_state.pop(key, None)
 
 
-def call(fn: Callable[[], T], *, error_prefix: str = "") -> T | None:
+def call[T](fn: Callable[[], T], *, error_prefix: str = "") -> T | None:
     """Run an API call; show errors inline and force re-login on 401."""
     try:
         return fn()

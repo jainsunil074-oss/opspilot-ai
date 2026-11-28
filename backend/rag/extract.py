@@ -8,6 +8,7 @@ import json
 import re
 import unicodedata
 
+from backend.core import safe_json
 from backend.core.exceptions import ValidationFailedError
 
 SUPPORTED_DOC_TYPES = ("txt", "md", "markdown", "log", "json", "csv", "pdf")
@@ -33,7 +34,7 @@ def extract_text(filename: str, content: bytes) -> str:
             with contextlib.suppress(
                 json.JSONDecodeError
             ):  # pretty-print so chunks follow structure
-                text = json.dumps(json.loads(text), indent=1, ensure_ascii=False)
+                text = json.dumps(safe_json.loads(text), indent=1, ensure_ascii=False)
     cleaned = clean_text(text)
     if len(cleaned) < 20:
         raise ValidationFailedError("Document contains no extractable text")

@@ -52,6 +52,9 @@ def create_app(
         version=__version__,
         description="Multi-agent DevOps incident analysis platform",
         lifespan=lifespan,
+        docs_url="/docs" if settings.enable_docs else None,
+        redoc_url="/redoc" if settings.enable_docs else None,
+        openapi_url="/openapi.json" if settings.enable_docs else None,
     )
     app.state.settings = settings
     app.state.analysis_runner = runner or IncidentAnalysisRunner(get_session_factory(), settings)
@@ -90,6 +93,11 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/api/"):
+            # Incident data and tokens must never be cached by browsers or shared proxies.
+            response.headers["Cache-Control"] = "no-store"
+        if settings.app_env == "production":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         if request.url.path != "/api/health":
             logger.info(
                 "http_request",

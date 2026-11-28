@@ -192,7 +192,7 @@ def render_cookbook(cb: dict[str, Any]) -> None:
         cb["markdown"],
         file_name=f"runbook-{incident_id[:8]}.md",
         mime="text/markdown",
-        use_container_width=True,
+        width="stretch",
     )
     st.caption(
         "OpsPilot never executes these commands. ⚠️ steps change production and need approval."
@@ -237,11 +237,11 @@ def render_approval_panel() -> None:
             return
         comment = st.text_input("Comment (optional)", key=f"approval-comment-{incident_id}")
         approve_col, reject_col, _ = st.columns([1, 1, 3])
-        if approve_col.button("Approve", type="primary", use_container_width=True) and call(
+        if approve_col.button("Approve", type="primary", width="stretch") and call(
             lambda: client().approve(incident_id, comment or None)
         ):
             st.rerun()
-        if reject_col.button("Reject", use_container_width=True) and call(
+        if reject_col.button("Reject", width="stretch") and call(
             lambda: client().reject(incident_id, comment or None)
         ):
             st.rerun()
@@ -297,12 +297,12 @@ with actions:
         report,
         file_name=f"incident-{detail['id'][:8]}.json",
         mime="application/json",
-        use_container_width=True,
+        width="stretch",
     )
     can_resolve = detail["status"] == "completed" and has_role("engineer")
     if (
         can_resolve
-        and st.button("Mark resolved", use_container_width=True)
+        and st.button("Mark resolved", width="stretch")
         and call(lambda: client().resolve(incident_id))
     ):
         st.rerun()
@@ -369,7 +369,7 @@ with tabs[0]:
                 title="Log level distribution",
                 xaxis_title=None,
             )
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
     with right:
         issues_df = pd.DataFrame(detail["issues"])
         if not issues_df.empty:
@@ -394,7 +394,7 @@ with tabs[0]:
                 legend_title_text="",
                 yaxis_title=None,
             )
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
     st.caption(
         f"Files: {', '.join(f['filename'] for f in detail['files'])} · created {fmt_dt(detail['created_at'])}"
         f" · completed {fmt_dt(detail.get('completed_at'))} · tokens {detail['total_tokens']}"
@@ -449,6 +449,6 @@ with tabs[5]:
                 "message",
             ]
         ]
-        st.dataframe(frame, hide_index=True, use_container_width=True, height=420)
+        st.dataframe(frame, hide_index=True, width="stretch", height=420)
     else:
         st.caption("No entries for the selected levels.")

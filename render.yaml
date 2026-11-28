@@ -1,0 +1,95 @@
+# Render Blueprint for OpsPilot AI: Dashboard -> New -> Blueprint -> pick this repo.
+# See docs/render-deployment.md for the step-by-step guide and free-plan limitations.
+#
+# Values marked `sync: false` are secrets or per-deployment URLs: Render prompts for them on the first
+# Blueprint deploy and they are never stored in this file.
+
+databases:
+  - name: opspilot-db
+    databaseName: opspilot
+    user: opspilot
+    postgresMajorVersion: "16"
+    # free = expires 30 days after creation (+14-day grace). Use a paid plan for real data.
+    plan: free
+    ipAllowList: [] # no public access: only Render services in this workspace/region can connect
+
+services:
+  - type: web
+    name: opspilot-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile.backend
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL # postgres:// URL, normalised to postgresql+psycopg:// by the app
+        fromDatabase:
+          name: opspilot-db
+          property: connectionString
+      - key: SECRET_KEY # JWT signing key
+        generateValue: true
+      - key: ENCRYPTION_KEY # encrypts Slack/JIRA secrets saved in Integration Settings
+        generateValue: true
+      - key: RUN_MIGRATIONS # alembic upgrade head on every start (single instance)
+        value: "true"
+      - key: FORWARDED_ALLOW_IPS # trust Render's proxy so rate limiting sees the real client IP
+        value: "*"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD # must not be the local default; the app refuses to boot otherwise
+        sync: false
+      - key: FRONTEND_URL # public frontend URL, used for links in JIRA/Slack, e.g. https://opspilot-frontend.onrender.com
+        sync: false
+      - key: CORS_ORIGINS # same value as FRONTEND_URL
+        sync: false
+      - key: ENABLE_DOCS
+        value: "true"
+      - key: REQUIRE_APPROVAL
+        value: "true"
+      - key: DEMO_MODE
+        value: "false"
+      # ---- LLM (OpenAI or any OpenAI-compatible gateway such as OpenRouter)
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_BASE_URL # leave empty for OpenAI; https://openrouter.ai/api/v1 for OpenRouter
+        sync: false
+      - key: LLM_MODEL
+        value: openai/gpt-4o-mini
+      - key: EMBEDDING_MODEL
+        value: openai/text-embedding-3-small
+      # ---- Slack / JIRA (can also be configured later in Integration Settings)
+      - key: SLACK_BOT_TOKEN
+        sync: false
+      - key: SLACK_CHANNEL_ID
+        sync: false
+      - key: JIRA_BASE_URL
+        sync: false
+      - key: JIRA_EMAIL
+        sync: false
+      - key: JIRA_API_TOKEN
+        sync: false
+      - key: JIRA_PROJECT_KEY
+        sync: false
+      - key: JIRA_ISSUE_TYPE
+        value: Task
+
+  - type: web
+    name: opspilot-frontend
+    runtime: docker
+    dockerfilePath: ./Dockerfile.frontend
+    dockerContext: .
+    plan: free
+    healthCheckPath: /_stcore/health
+    autoDeploy: true
+    envVars:
+      # Public backend URL. Free web services cannot RECEIVE private-network traffic, so the
+      # frontend calls the backend over HTTPS, e.g. https://opspilot-backend.onrender.com
+      - key: BACKEND_URL
+        sync: false
+      - key: BACKEND_TIMEOUT_SECONDS # a sleeping free backend needs ~1 minute to wake
+        value: "90"
+      - key: MAX_UPLOAD_MB
+        value: "10"

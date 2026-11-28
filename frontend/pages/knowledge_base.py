@@ -100,7 +100,7 @@ frame = pd.DataFrame(
         for d in docs
     ]
 )
-st.dataframe(frame.drop(columns=["id"]), hide_index=True, use_container_width=True)
+st.dataframe(frame.drop(columns=["id"]), hide_index=True, width="stretch")
 
 if has_role("engineer"):
     chosen = st.selectbox(
@@ -109,12 +109,8 @@ if has_role("engineer"):
         format_func=lambda i: next(d["title"] for d in docs if d["id"] == i),
     )
     left, right, _ = st.columns([1, 1, 4])
-    if left.button("Re-index", use_container_width=True) and call(
-        lambda: client().kb_reindex(chosen)
-    ):
+    if left.button("Re-index", width="stretch") and call(lambda: client().kb_reindex(chosen)):
         st.success("Re-indexed")
         st.rerun()
-    if right.button("Delete", use_container_width=True) and call(
-        lambda: client().kb_delete(chosen)
-    ):
+    if right.button("Delete", width="stretch") and call(lambda: client().kb_delete(chosen)):
         st.rerun()

@@ -2,7 +2,7 @@
 
 Multi-agent DevOps incident analysis. Upload operational logs, and OpsPilot parses, groups and classifies them, then (as milestones land) investigates root causes, writes runbooks, and opens JIRA tickets and Slack notifications behind human approval.
 
-**Current status: Milestones 1–3 complete** (multi-agent LangGraph workflow, RAG, JIRA, Slack, human approval). See the [implementation checklist](docs/implementation-checklist.md) for exactly what is and isn't built.
+**Current status: Milestones 1–4 complete.** Verified end to end locally with a real LLM, JIRA and Slack; ready to deploy to Render. See the [implementation checklist](docs/implementation-checklist.md) for exactly what is and isn't built.
 
 | What works today | Coming next |
 |---|---|
@@ -63,7 +63,7 @@ The Postgres init script (`infrastructure/docker/postgres-init/01-init.sh`) enab
 Everything runs inside the backend container (dev tools are installed in the local image):
 
 ```bash
-docker compose exec backend pytest                                   # 164 tests (unit + API/workflow on real Postgres + eval)
+docker compose exec backend pytest                                   # 191 tests (unit + API/workflow/security on real Postgres + eval)
 docker compose exec backend pytest --cov=backend --cov=database      # coverage (94%)
 docker compose exec backend python -m backend.services.evaluation test-data   # evaluation report (JSON)
 docker compose run --rm --no-deps -v "$PWD:/src" -w /src backend sh -c "ruff check . && black --check . && mypy"
@@ -99,9 +99,13 @@ docs/             architecture, API contracts, checklist
 
 All configuration comes from environment variables. See [.env.example](.env.example). Never commit `.env`. In `APP_ENV=production` the backend refuses to start with the default `SECRET_KEY` or `ADMIN_PASSWORD`.
 
-## Deployment
+## Deployment (Render)
 
-Local Docker is the first target and is complete for Milestone 1. Render deployment (two Docker web services + Render PostgreSQL) is deliberately deferred to Milestone 4, after local end-to-end testing of all milestones. The images are already Render-ready (bind `0.0.0.0:$PORT`, accept `postgres://` URLs, expose health checks).
+`render.yaml` is a Render Blueprint that creates PostgreSQL 16 (pgvector) and two Docker web services. Follow **[docs/render-deployment.md](docs/render-deployment.md)**: step-by-step setup, environment variables, migrations, restarts, monitoring, and free-plan limitations. The most important limitation: free Postgres expires after 30 days.
+
+## Security
+
+See **[docs/security.md](docs/security.md)** for the Milestone 4 review, fixes, verified controls and residual risks. CI runs lint, types, the full test suite (≥90% coverage), `pip-audit` and Docker builds on every pull request.
 
 ## Contributing
 
