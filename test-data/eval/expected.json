@@ -1,0 +1,59 @@
+{
+  "description": "Ground truth for Log Reader Agent evaluation. root_cause_evidence lists substrings that must appear in the top issue's samples (Milestone 2 reuses them to score Remediation Agent evidence).",
+  "cases": [
+    {
+      "file": "01_database_timeout.log",
+      "format": "log",
+      "expected_category": "database_connection",
+      "expected_severity": "CRITICAL",
+      "expected_service": "order-service",
+      "root_cause_evidence": ["Database connection timeout", "orders-db.internal"],
+      "expected_redactions_min": 1
+    },
+    {
+      "file": "02_payment_http_500.json",
+      "format": "json",
+      "expected_category": "http_5xx",
+      "expected_severity": "CRITICAL",
+      "expected_service": "payment-api",
+      "root_cause_evidence": ["upstream card processor"],
+      "expected_redactions_min": 1
+    },
+    {
+      "file": "03_memory_high.csv",
+      "format": "csv",
+      "expected_category": "memory_pressure",
+      "expected_severity": "HIGH",
+      "expected_service": "search-indexer",
+      "root_cause_evidence": ["Memory utilization at 9"],
+      "expected_redactions_min": 0
+    },
+    {
+      "file": "04_auth_failures.txt",
+      "format": "txt",
+      "expected_category": "auth_failure",
+      "expected_severity": "HIGH",
+      "expected_service": "sshd",
+      "root_cause_evidence": ["Failed password", "203.0.113.45"],
+      "expected_redactions_min": 1
+    },
+    {
+      "file": "05_k8s_pod_crash.log",
+      "format": "log",
+      "expected_category": "k8s_pod_crash",
+      "expected_severity": "CRITICAL",
+      "expected_service": "inventory-service",
+      "root_cause_evidence": ["CrashLoopBackOff"],
+      "expected_redactions_min": 0
+    },
+    {
+      "file": "06_network_connectivity.json",
+      "format": "json",
+      "expected_category": "network",
+      "expected_severity": "HIGH",
+      "expected_service": "notification-worker",
+      "root_cause_evidence": ["no route to host"],
+      "expected_redactions_min": 0
+    }
+  ]
+}

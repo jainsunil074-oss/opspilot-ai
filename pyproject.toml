@@ -1,0 +1,47 @@
+[project]
+name = "opspilot-ai"
+version = "0.1.0"
+description = "Multi-agent DevOps incident analysis platform"
+requires-python = ">=3.12"
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["database/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = [
+  "S101",   # assert is fine in tests
+  "B008",   # FastAPI Depends() in defaults is idiomatic
+  "RUF012", # mutable class attrs in SQLAlchemy/Pydantic models are fine
+  "E501",   # black owns line length; long string literals are allowed
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["backend", "database", "tests", "components", "services"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108"]
+"tests/conftest.py" = ["E402"]  # env must be configured before importing the app
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["backend", "database"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider -q"
+markers = [
+  "db: tests that require a PostgreSQL test database",
+]

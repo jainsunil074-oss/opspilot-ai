@@ -1,0 +1,17 @@
+2026-11-27T09:14:02.118Z INFO  [order-service] Received order request trace_id=7f3a9c21e4b04d1a order_id=88213
+2026-11-27T09:14:02.342Z INFO  [order-service] Fetching inventory snapshot trace_id=7f3a9c21e4b04d1a
+2026-11-27T09:14:05.001Z WARN  [order-service] HikariPool-1 - Connection is not available, request timed out after 3000ms trace_id=7f3a9c21e4b04d1a
+2026-11-27T09:14:08.004Z ERROR [order-service] Database connection timeout after 3000ms host=orders-db.internal:5432 pool=HikariPool-1 active=50 idle=0 waiting=112 trace_id=7f3a9c21e4b04d1a
+2026-11-27T09:14:08.010Z ERROR [order-service] Failed to persist order 88213: org.postgresql.util.PSQLException: Connection to orders-db.internal:5432 refused trace_id=7f3a9c21e4b04d1a
+	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:319)
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:181)
+	at com.shop.orders.OrderRepository.save(OrderRepository.java:77)
+2026-11-27T09:14:09.517Z ERROR [order-service] Database connection timeout after 3000ms host=orders-db.internal:5432 pool=HikariPool-1 active=50 idle=0 waiting=131 trace_id=b81c2d9e55aa4f10
+2026-11-27T09:14:11.020Z ERROR [order-service] Database connection timeout after 3000ms host=orders-db.internal:5432 pool=HikariPool-1 active=50 idle=0 waiting=140 trace_id=c02e8f7d11bb4c33
+2026-11-27T09:14:12.733Z ERROR [order-service] Database connection timeout after 3000ms host=orders-db.internal:5432 pool=HikariPool-1 active=50 idle=0 waiting=152 trace_id=d9a71b3c67de4e29
+2026-11-27T09:14:14.101Z ERROR [order-service] Database connection timeout after 3000ms host=orders-db.internal:5432 pool=HikariPool-1 active=50 idle=0 waiting=160 trace_id=e44f0a2b98cc4a61
+2026-11-27T09:14:14.880Z WARN  [order-service] Retrying DB connect with jdbc:postgresql://orders_app:S3cr3tPassw0rd@orders-db.internal:5432/orders
+2026-11-27T09:14:15.402Z ERROR [order-service] HikariPool-1 - Connection pool exhausted (max=50), rejecting request trace_id=f12b7c3d44ee4b80
+2026-11-27T09:14:16.090Z ERROR [api-gateway] Upstream order-service returned HTTP 503 Service Unavailable path=/v1/orders trace_id=f12b7c3d44ee4b80
+2026-11-27T09:14:17.003Z INFO  [order-service] Health check: db=DOWN cache=UP
+2026-11-27T09:14:20.117Z ERROR [order-service] Database connection timeout after 3000ms host=orders-db.internal:5432 pool=HikariPool-1 active=50 idle=0 waiting=171 trace_id=a7d3e9f101aa4c02

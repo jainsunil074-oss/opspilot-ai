@@ -1,0 +1,18 @@
+2026-11-27T16:40:01Z INFO  [kubelet] pod/inventory-service-6c8d9f7b4d-q8z2m Pulled image "registry.internal/inventory-service:2.14.0"
+2026-11-27T16:40:02Z INFO  [kubelet] pod/inventory-service-6c8d9f7b4d-q8z2m Started container inventory-service
+2026-11-27T16:40:09Z ERROR [inventory-service] Startup failed: required environment variable INVENTORY_DB_DSN is not set
+2026-11-27T16:40:09Z ERROR [inventory-service] Traceback (most recent call last):
+  File "/app/main.py", line 42, in <module>
+    settings = Settings()
+  File "/app/config.py", line 18, in __init__
+    raise KeyError("INVENTORY_DB_DSN")
+KeyError: 'INVENTORY_DB_DSN'
+2026-11-27T16:40:10Z WARN  [kubelet] pod/inventory-service-6c8d9f7b4d-q8z2m Container inventory-service terminated: exit code 1 reason=Error
+2026-11-27T16:40:21Z WARN  [kubelet] pod/inventory-service-6c8d9f7b4d-q8z2m Back-off restarting failed container inventory-service
+2026-11-27T16:40:41Z ERROR [inventory-service] Startup failed: required environment variable INVENTORY_DB_DSN is not set
+2026-11-27T16:40:42Z WARN  [kubelet] pod/inventory-service-6c8d9f7b4d-q8z2m Container inventory-service terminated: exit code 1 reason=Error
+2026-11-27T16:41:22Z WARN  [kubelet] pod/inventory-service-6c8d9f7b4d-q8z2m Back-off restarting failed container inventory-service
+2026-11-27T16:42:45Z ERROR [inventory-service] Startup failed: required environment variable INVENTORY_DB_DSN is not set
+2026-11-27T16:42:46Z WARN  [kubelet] pod/inventory-service-6c8d9f7b4d-q8z2m Container inventory-service terminated: exit code 1 reason=Error
+2026-11-27T16:45:30Z ERROR [kubelet] pod/inventory-service-6c8d9f7b4d-q8z2m status=CrashLoopBackOff restartCount=5 lastState=Terminated(Error)
+2026-11-27T16:45:31Z WARN  [deployment-controller] deployment/inventory-service rollout 2.14.0 stalled: 0/3 replicas available

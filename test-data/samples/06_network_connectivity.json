@@ -1,0 +1,12 @@
+[
+  {"@timestamp": "2026-11-27T07:30:01Z", "severity": "ERROR", "app": "notification-worker", "msg": "dial tcp 10.20.3.14:5672: connect: no route to host", "x_request_id": "req-4f2a91c7d3"},
+  {"@timestamp": "2026-11-27T07:30:03Z", "severity": "ERROR", "app": "notification-worker", "msg": "dial tcp 10.20.3.14:5672: connect: no route to host", "x_request_id": "req-5b3c02d8e4"},
+  {"@timestamp": "2026-11-27T07:30:04Z", "severity": "ERROR", "app": "shipping-service", "msg": "upstream connect error or disconnect/reset before headers. reset reason: connection failure, transport failure reason: delayed connect error: 113", "x_request_id": "req-6c4d13e9f5"},
+  {"@timestamp": "2026-11-27T07:30:05Z", "severity": "WARNING", "app": "shipping-service", "msg": "DNS lookup failed for carrier-api.partner.example: temporary failure in name resolution", "x_request_id": "req-7d5e24fa06"},
+  {"@timestamp": "2026-11-27T07:30:06Z", "severity": "ERROR", "app": "notification-worker", "msg": "dial tcp 10.20.3.14:5672: connect: no route to host", "x_request_id": "req-8e6f350b17"},
+  {"@timestamp": "2026-11-27T07:30:08Z", "severity": "ERROR", "app": "notification-worker", "msg": "dial tcp 10.20.3.14:5672: connect: no route to host", "x_request_id": "req-9f70461c28"},
+  {"@timestamp": "2026-11-27T07:30:09Z", "severity": "ERROR", "app": "shipping-service", "msg": "read tcp 10.20.5.8:44122->10.20.3.30:443: read: connection reset by peer", "x_request_id": "req-a081572d39"},
+  {"@timestamp": "2026-11-27T07:30:11Z", "severity": "ERROR", "app": "notification-worker", "msg": "dial tcp 10.20.3.14:5672: connect: no route to host", "x_request_id": "req-b192683e4a"},
+  {"@timestamp": "2026-11-27T07:30:12Z", "severity": "INFO", "app": "netmon", "msg": "Packet loss to subnet 10.20.3.0/24 at 38% (threshold 2%)", "x_request_id": "req-c2a3794f5b"},
+  {"@timestamp": "2026-11-27T07:30:14Z", "severity": "ERROR", "app": "netmon", "msg": "Packet loss to subnet 10.20.3.0/24 at 41% (threshold 2%)", "x_request_id": "req-d3b48a506c"}
+]

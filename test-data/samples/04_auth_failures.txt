@@ -1,0 +1,15 @@
+Nov 27 03:11:01 auth-01 sshd[22811]: Failed password for invalid user admin from 203.0.113.45 port 51122 ssh2
+Nov 27 03:11:02 auth-01 sshd[22811]: Failed password for invalid user admin from 203.0.113.45 port 51124 ssh2
+Nov 27 03:11:03 auth-01 sshd[22813]: Failed password for invalid user root from 203.0.113.45 port 51130 ssh2
+Nov 27 03:11:03 auth-01 sshd[22813]: Failed password for invalid user root from 203.0.113.45 port 51131 ssh2
+Nov 27 03:11:04 auth-01 sshd[22815]: Failed password for invalid user deploy from 203.0.113.45 port 51140 ssh2
+Nov 27 03:11:05 auth-01 sshd[22815]: Failed password for invalid user deploy from 203.0.113.45 port 51141 ssh2
+Nov 27 03:11:06 auth-01 sshd[22817]: Failed password for invalid user ubuntu from 203.0.113.45 port 51150 ssh2
+Nov 27 03:11:06 auth-01 sshd[22817]: Failed password for invalid user ubuntu from 203.0.113.45 port 51152 ssh2
+Nov 27 03:11:07 auth-01 sshd[22819]: Failed password for invalid user test from 203.0.113.45 port 51160 ssh2
+Nov 27 03:11:08 auth-01 sshd[22819]: Failed password for invalid user test from 203.0.113.45 port 51161 ssh2
+Nov 27 03:11:09 auth-01 sshd[22821]: Failed password for invalid user oracle from 203.0.113.45 port 51170 ssh2
+Nov 27 03:11:10 auth-01 sshd[22821]: error: maximum authentication attempts exceeded for invalid user oracle from 203.0.113.45 port 51170 ssh2 [preauth]
+2026-11-27T03:12:44Z WARN [identity-service] Login failed for user=jane.doe@example.com reason=invalid_password attempts=4 ip=198.51.100.23
+2026-11-27T03:12:59Z ERROR [identity-service] Account locked for user=jane.doe@example.com after 5 failed login attempts ip=198.51.100.23
+2026-11-27T03:13:30Z INFO [identity-service] Token issued for user=svc-reporting scope=read

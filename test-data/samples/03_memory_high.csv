@@ -1,0 +1,11 @@
+timestamp,level,service,host,message
+2026-11-27T22:00:00Z,INFO,search-indexer,ip-10-0-4-17,Indexing batch 4411 started
+2026-11-27T22:05:00Z,WARN,search-indexer,ip-10-0-4-17,Memory utilization at 91.2% of 8Gi limit
+2026-11-27T22:10:00Z,WARN,search-indexer,ip-10-0-4-17,Memory utilization at 95.4% of 8Gi limit
+2026-11-27T22:12:30Z,ERROR,search-indexer,ip-10-0-4-17,Memory utilization at 96.8% of 8Gi limit; GC pause 2400ms
+2026-11-27T22:15:00Z,ERROR,search-indexer,ip-10-0-4-17,Memory utilization at 97.1% of 8Gi limit; GC pause 3100ms
+2026-11-27T22:17:30Z,ERROR,search-indexer,ip-10-0-4-17,Memory utilization at 97.5% of 8Gi limit; GC pause 3900ms
+2026-11-27T22:18:00Z,WARN,search-indexer,ip-10-0-4-17,Heap cache size 6.9Gi; eviction not keeping up with ingest rate
+2026-11-27T22:20:00Z,ERROR,search-indexer,ip-10-0-4-17,Memory utilization at 97.9% of 8Gi limit; GC pause 4200ms
+2026-11-27T22:21:00Z,INFO,search-api,ip-10-0-4-22,Query latency p95=380ms
+2026-11-27T22:22:00Z,WARN,search-api,ip-10-0-4-22,Index refresh delayed by 240s waiting for search-indexer
