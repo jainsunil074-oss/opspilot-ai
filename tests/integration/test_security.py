@@ -64,8 +64,11 @@ MUTATIONS_FORBIDDEN_FOR_VIEWER = [
 def test_viewer_cannot_mutate(
     app_client: TestClient, admin_headers: dict[str, str], method: str, path: str
 ) -> None:
-    app_client.post("/api/auth/users", headers=admin_headers,
-                    json={"email": "ro@acme.io", "password": "Viewer-Pass-123", "role": "viewer"})  # fmt: skip
+    app_client.post(
+        "/api/auth/users",
+        headers=admin_headers,
+        json={"email": "ro@acme.io", "password": "Viewer-Pass-123", "role": "viewer"},
+    )
     viewer = auth_headers(app_client, "ro@acme.io", "Viewer-Pass-123")
     response = app_client.request(method, path.format(**DUMMY), headers=viewer)
     assert response.status_code == 403, f"{method} {path} -> {response.status_code}"
@@ -74,8 +77,11 @@ def test_viewer_cannot_mutate(
 def test_engineer_cannot_manage_integrations_or_users(
     app_client: TestClient, admin_headers: dict[str, str]
 ) -> None:
-    app_client.post("/api/auth/users", headers=admin_headers,
-                    json={"email": "eng@acme.io", "password": "Engineer-Pass-1", "role": "engineer"})  # fmt: skip
+    app_client.post(
+        "/api/auth/users",
+        headers=admin_headers,
+        json={"email": "eng@acme.io", "password": "Engineer-Pass-1", "role": "engineer"},
+    )
     eng = auth_headers(app_client, "eng@acme.io", "Engineer-Pass-1")
     assert app_client.get("/api/integrations", headers=eng).status_code == 403
     assert (
@@ -84,15 +90,24 @@ def test_engineer_cannot_manage_integrations_or_users(
         ).status_code
         == 403
     )
-    assert app_client.post("/api/auth/users", headers=eng,
-                           json={"email": "x@acme.io", "password": "Whatever-Pass-1"}).status_code == 403  # fmt: skip
+    assert (
+        app_client.post(
+            "/api/auth/users",
+            headers=eng,
+            json={"email": "x@acme.io", "password": "Whatever-Pass-1"},
+        ).status_code
+        == 403
+    )
 
 
 def test_deactivated_user_token_is_rejected(
     app_client: TestClient, admin_headers: dict[str, str]
 ) -> None:
-    app_client.post("/api/auth/users", headers=admin_headers,
-                    json={"email": "gone@acme.io", "password": "Gone-Pass-123", "role": "engineer"})  # fmt: skip
+    app_client.post(
+        "/api/auth/users",
+        headers=admin_headers,
+        json={"email": "gone@acme.io", "password": "Gone-Pass-123", "role": "engineer"},
+    )
     token = auth_headers(app_client, "gone@acme.io", "Gone-Pass-123")
     with get_session_factory()() as db, db.begin():
         db.execute(update(User).where(User.email == "gone@acme.io").values(is_active=False))
@@ -116,11 +131,15 @@ def test_security_headers(app_client: TestClient, admin_headers: dict[str, str])
 
 
 def test_cors_only_allows_configured_origin(app_client: TestClient) -> None:
-    allowed = app_client.options("/api/incidents", headers={
-        "Origin": "http://localhost:8501", "Access-Control-Request-Method": "GET"})  # fmt: skip
+    allowed = app_client.options(
+        "/api/incidents",
+        headers={"Origin": "http://localhost:8501", "Access-Control-Request-Method": "GET"},
+    )
     assert allowed.headers.get("access-control-allow-origin") == "http://localhost:8501"
-    evil = app_client.options("/api/incidents", headers={
-        "Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})  # fmt: skip
+    evil = app_client.options(
+        "/api/incidents",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
+    )
     assert "access-control-allow-origin" not in evil.headers
 
 
@@ -143,10 +162,12 @@ def test_errors_do_not_leak_internals(
         ("weird.csv", b'a,b\n"unterminated,1\n'),
     ],
 )
-def test_upload_fuzzing_never_500s(app_client: TestClient, admin_headers: dict[str, str], name: str,
-                                   content: bytes) -> None:  # fmt: skip
-    response = app_client.post("/api/logs/upload", headers=admin_headers,
-                                files=[("files", (name, content, "text/plain"))])  # fmt: skip
+def test_upload_fuzzing_never_500s(
+    app_client: TestClient, admin_headers: dict[str, str], name: str, content: bytes
+) -> None:
+    response = app_client.post(
+        "/api/logs/upload", headers=admin_headers, files=[("files", (name, content, "text/plain"))]
+    )
     assert response.status_code in (201, 413, 422), response.text[:300]
     if response.status_code == 201:
         fid = response.json()["data"][0]["id"]

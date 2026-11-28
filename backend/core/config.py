@@ -30,6 +30,9 @@ class Settings(BaseSettings):
 
     admin_email: str = "admin@opspilot.local"
     admin_password: str = "ChangeMe123!"  # noqa: S105 - bootstrap only, override via env
+    # Recovery switch: on startup, (re)set the admin account to ADMIN_EMAIL / ADMIN_PASSWORD.
+    # Turn it on for one deploy when locked out, then turn it off again.
+    admin_reset_on_start: bool = False
     default_tenant_name: str = "Default"
 
     database_url: str = "postgresql+psycopg://opspilot:opspilot@localhost:5432/opspilot"
@@ -138,6 +141,8 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "SECRET_KEY must be set to a random value of >= 32 chars in production"
                 )
+            if len(self.admin_password) < 10:
+                raise ValueError("ADMIN_PASSWORD must be at least 10 characters in production")
             if self.admin_password == "ChangeMe123!":  # noqa: S105
                 raise ValueError("ADMIN_PASSWORD must be overridden in production")
         return self
