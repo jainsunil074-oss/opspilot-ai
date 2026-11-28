@@ -45,6 +45,21 @@ Uploaded log files and knowledge-base documents are stored **in PostgreSQL**, no
 
 Free Render web services can **send** private-network requests but cannot **receive** them. The frontend therefore calls the backend over HTTPS. On paid instances you can switch to the private network: set `BACKEND_URL` to `http://` plus the backend's internal `hostport` (from the dashboard, or `fromService: {property: hostport}`).
 
+## Locked out? ("Invalid email or password" for the admin)
+
+`ADMIN_EMAIL` / `ADMIN_PASSWORD` create the admin **only on the very first start** (when the database has no users).
+Editing them afterwards does not change the existing account. If `ADMIN_EMAIL` was blank on first deploy, the
+admin is `admin@opspilot.local`.
+
+1. Check **opspilot-backend → Logs** for `bootstrap_admin_created`: it shows the email that was used.
+2. To reset, go to **opspilot-backend → Environment**: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 10
+   characters) to what you want, set `ADMIN_RESET_ON_START=true`, and **Save Changes**.
+3. After the redeploy, the logs show `bootstrap_admin_reset`. Sign in with the new credentials.
+4. **Set `ADMIN_RESET_ON_START` back to `false`** and save. Otherwise every restart resets the admin password.
+
+The reset is audit-logged (`auth.admin_reset_on_start`). It only touches `ADMIN_EMAIL`, which it creates if
+missing, re-activates, and makes admin. Other users are unchanged.
+
 ## Migrations
 
 Migrations run automatically on every backend start (`RUN_MIGRATIONS=true`), with 10 retries. This is safe because the Blueprint runs a single backend instance.

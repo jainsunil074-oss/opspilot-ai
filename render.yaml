@@ -39,8 +39,10 @@ services:
         value: "*"
       - key: ADMIN_EMAIL
         sync: false
-      - key: ADMIN_PASSWORD # must not be the local default; the app refuses to boot otherwise
+      - key: ADMIN_PASSWORD # >= 10 chars and not the local default; the app refuses to boot otherwise
         sync: false
+      - key: ADMIN_RESET_ON_START # set "true" for ONE deploy if locked out, then back to "false"
+        value: "false"
       - key: FRONTEND_URL # public frontend URL, used for links in JIRA/Slack, e.g. https://opspilot-frontend.onrender.com
         sync: false
       - key: CORS_ORIGINS # same value as FRONTEND_URL
