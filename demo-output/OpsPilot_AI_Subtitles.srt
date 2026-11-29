@@ -1,0 +1,151 @@
+1
+00:00:00,600 --> 00:00:01,333
+Hi everyone.
+
+2
+00:00:01,383 --> 00:00:06,553
+This is OpsPilot AI, a multi-agent DevOps incident analysis suite that automates
+
+3
+00:00:06,603 --> 00:00:10,926
+incident investigation, remediation guidance and incident response.
+
+4
+00:00:13,376 --> 00:00:17,713
+This is the OpsPilot dashboard, running live in production on Render.
+
+5
+00:00:17,763 --> 00:00:22,927
+DevOps and SRE teams see incidents by severity, incident trends, the most affected
+
+6
+00:00:22,977 --> 00:00:27,314
+services, and execution statistics for every agent, all in one place.
+
+7
+00:00:29,764 --> 00:00:31,258
+Let's run a real scenario.
+
+8
+00:00:31,308 --> 00:00:36,186
+Our payment service is hitting database connection timeouts, its connection pool is
+
+9
+00:00:36,236 --> 00:00:38,324
+exhausted, and payments are failing.
+
+10
+00:00:38,374 --> 00:00:43,074
+I upload the application log, give the incident a title, and start the analysis.
+
+11
+00:00:43,124 --> 00:00:48,062
+OpsPilot returns an incident ID immediately and runs the workflow in the background.
+
+12
+00:00:50,512 --> 00:00:53,800
+A LangGraph workflow orchestrates five specialised agents.
+
+13
+00:00:53,850 --> 00:00:58,577
+The Log Reader parses and classifies the logs, the Remediation agent determines the
+
+14
+00:00:58,627 --> 00:01:02,088
+probable root cause, and the Cookbook agent builds a runbook.
+
+15
+00:01:02,138 --> 00:01:03,584
+These three have finished.
+
+16
+00:01:03,634 --> 00:01:06,980
+The JIRA and Notification agents wait for a human decision.
+
+17
+00:01:09,430 --> 00:01:14,481
+Here is the completed incident: critical severity, a database connection failure in
+
+18
+00:01:14,531 --> 00:01:17,247
+the payment service, also affecting checkout.
+
+19
+00:01:17,297 --> 00:01:21,979
+Duplicate errors are grouped, with exact log lines and trace IDs as evidence.
+
+20
+00:01:22,029 --> 00:01:27,019
+The root cause separates confirmed facts from hypotheses, with a confidence score.
+
+21
+00:01:27,069 --> 00:01:32,120
+In this run, OpsPilot used its rule-based engine and curated remediation playbooks.
+
+22
+00:01:34,570 --> 00:01:39,149
+The Cookbook agent turns the recommendations into a practical checklist, with
+
+23
+00:01:39,199 --> 00:01:42,636
+expected results, validation checks and rollback guidance.
+
+24
+00:01:42,686 --> 00:01:47,625
+Risky production changes are flagged for approval, and OpsPilot never runs commands
+
+25
+00:01:47,675 --> 00:01:48,046
+itself.
+
+26
+00:01:50,496 --> 00:01:54,388
+Now an engineer reviews the analysis, adds a comment and approves.
+
+27
+00:01:54,438 --> 00:01:56,896
+The decision is recorded in the audit log.
+
+28
+00:01:56,946 --> 00:02:01,793
+Only then do the JIRA and Notification agents run, and the Agent Monitor shows all
+
+29
+00:02:01,843 --> 00:02:03,883
+five agents completed successfully.
+
+30
+00:02:06,333 --> 00:02:11,308
+Here is the ticket the JIRA agent created for this incident, OPS-4, with highest
+
+31
+00:02:11,358 --> 00:02:16,207
+priority, the incident summary, severity, affected services, the probable root
+
+32
+00:02:16,257 --> 00:02:19,096
+cause, recommended actions and log references.
+
+33
+00:02:21,546 --> 00:02:26,356
+The Notification agent posted this alert to our Slack incident channel: a critical
+
+34
+00:02:26,406 --> 00:02:31,097
+incident in the payment service, the error summary, the probable root cause, the
+
+35
+00:02:31,147 --> 00:02:33,408
+next steps, and a direct link to OPS-4.
+
+36
+00:02:35,858 --> 00:02:41,001
+From log upload to incident analysis, remediation guidance, a JIRA ticket and a
+
+37
+00:02:41,051 --> 00:02:46,391
+Slack notification, OpsPilot AI brings incident response together in one platform.
+
+38
+00:02:46,441 --> 00:02:47,048
+Thank you.

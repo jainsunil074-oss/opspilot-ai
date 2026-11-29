@@ -1,0 +1,19 @@
+2026-11-29T10:02:11.104Z INFO  [payment-service] POST /v1/payments accepted amount=129.99 currency=USD trace_id=4c1d9e2a7b3f4a10
+2026-11-29T10:02:11.231Z INFO  [payment-service] Authorising card via processor trace_id=4c1d9e2a7b3f4a10
+2026-11-29T10:02:14.236Z WARN  [payment-service] HikariPool-payments - Connection is not available, request timed out after 3000ms (active=40, idle=0, waiting=57) trace_id=4c1d9e2a7b3f4a10
+2026-11-29T10:02:17.240Z ERROR [payment-service] Database connection timeout after 3000ms host=payments-db.internal:5432 pool=HikariPool-payments active=40 idle=0 waiting=63 trace_id=4c1d9e2a7b3f4a10
+2026-11-29T10:02:17.244Z ERROR [payment-service] Payment processing failed for order 51822: could not persist transaction (database unavailable) trace_id=4c1d9e2a7b3f4a10
+	at com.shop.payments.TransactionRepository.save(TransactionRepository.java:88)
+	at com.shop.payments.PaymentService.capture(PaymentService.java:142)
+2026-11-29T10:02:17.251Z ERROR [checkout-web] Payment step failed: payment-service returned HTTP 503 Service Unavailable path=/v1/payments trace_id=4c1d9e2a7b3f4a10
+2026-11-29T10:02:18.902Z ERROR [payment-service] Database connection timeout after 3000ms host=payments-db.internal:5432 pool=HikariPool-payments active=40 idle=0 waiting=71 trace_id=9a2b7c4d1e6f4b22
+2026-11-29T10:02:20.317Z ERROR [payment-service] Database connection timeout after 3000ms host=payments-db.internal:5432 pool=HikariPool-payments active=40 idle=0 waiting=84 trace_id=b7e3f1a9c2d84c35
+2026-11-29T10:02:21.006Z ERROR [payment-service] Payment processing failed for order 51829: could not persist transaction (database unavailable) trace_id=b7e3f1a9c2d84c35
+2026-11-29T10:02:21.733Z ERROR [payment-service] HikariPool-payments - Connection pool exhausted (max=40), rejecting request trace_id=d4c8a1e7f3b94d48
+2026-11-29T10:02:22.410Z WARN  [payment-service] Slow query detected: UPDATE ledger_entries SET status='SETTLED' WHERE batch_id=7781 took 48211ms (lock wait) trace_id=e1f9b3c7a5d24e51
+2026-11-29T10:02:23.115Z ERROR [payment-service] Database connection timeout after 3000ms host=payments-db.internal:5432 pool=HikariPool-payments active=40 idle=0 waiting=96 trace_id=f2a6c8e4b1d74f63
+2026-11-29T10:02:23.120Z ERROR [checkout-web] Payment step failed: payment-service returned HTTP 503 Service Unavailable path=/v1/payments trace_id=f2a6c8e4b1d74f63
+2026-11-29T10:02:24.880Z ERROR [payment-service] Database connection timeout after 3000ms host=payments-db.internal:5432 pool=HikariPool-payments active=40 idle=0 waiting=104 trace_id=1b5d9f3a7c2e4a76
+2026-11-29T10:02:25.402Z ERROR [payment-service] Payment processing failed for order 51837: could not persist transaction (database unavailable) trace_id=1b5d9f3a7c2e4a76
+2026-11-29T10:02:26.117Z INFO  [payment-service] Health check: db=DOWN processor=UP cache=UP
+2026-11-29T10:02:27.640Z ERROR [payment-service] Database connection timeout after 3000ms host=payments-db.internal:5432 pool=HikariPool-payments active=40 idle=0 waiting=118 trace_id=3c7e1a5b9d4f4b89
